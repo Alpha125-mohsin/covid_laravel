@@ -93,4 +93,7 @@ Route::prefix('patient')->name('patient.')->group(function () {
     // Profile
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
     Route::post('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
+    
+    // Account Deletion
+    Route::post('/account/delete', [PatientController::class, 'deleteAccount'])->name('account.delete');
 });

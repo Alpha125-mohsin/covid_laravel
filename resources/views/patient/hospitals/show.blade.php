@@ -50,7 +50,7 @@
         </div>
 
         <!-- Available Vaccines -->
-        @if($availableVaccines->count() > 0)
+        @if($availableVaccines && $availableVaccines->count() > 0)
         <div class="card mt-4">
             <div class="card-header bg-success text-white">
                 <h5 class="mb-0"><i class="fas fa-syringe me-2"></i> Available Vaccines</h5>
@@ -76,6 +76,19 @@
                 </div>
             </div>
         </div>
+        @else
+        <div class="card mt-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i> Vaccine Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center py-3">
+                    <i class="fas fa-syringe fa-2x text-muted mb-3"></i>
+                    <p class="text-muted mb-0">No vaccines currently available at this hospital</p>
+                    <p class="small text-muted">COVID testing appointments are still available</p>
+                </div>
+            </div>
+        </div>
         @endif
     </div>
     
@@ -95,14 +108,22 @@
                                 id="type" name="type" required onchange="toggleVaccineField()">
                             <option value="">Select Type</option>
                             <option value="test" {{ old('type') == 'test' ? 'selected' : '' }}>COVID Test</option>
+                            @if($availableVaccines && $availableVaccines->count() > 0)
                             <option value="vaccination" {{ old('type') == 'vaccination' ? 'selected' : '' }}>Vaccination</option>
+                            @endif
                         </select>
                         @error('type')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
+                        @if(!$availableVaccines || $availableVaccines->count() == 0)
+                        <div class="form-text text-warning">
+                            <i class="fas fa-info-circle me-1"></i> Vaccination appointments currently unavailable
+                        </div>
+                        @endif
                     </div>
                     
-                    <!-- Vaccine Selection (only for vaccination) -->
+                    <!-- Vaccine Selection (only for vaccination and if vaccines are available) -->
+                    @if($availableVaccines && $availableVaccines->count() > 0)
                     <div class="mb-3" id="vaccineField" style="display: none;">
                         <label for="vaccine_id" class="form-label">Select Vaccine *</label>
                         <select class="form-control @error('vaccine_id') is-invalid @enderror" 
@@ -110,7 +131,7 @@
                             <option value="">Select Vaccine</option>
                             @foreach($availableVaccines as $vaccine)
                             <option value="{{ $vaccine->id }}" {{ old('vaccine_id') == $vaccine->id ? 'selected' : '' }}>
-                                {{ $vaccine->name }} ({{ $vaccine->manufacturer }})
+                                {{ $vaccine->name }} ({{ $vaccine->manufacturer }}) - {{ $vaccine->available_doses }} doses
                             </option>
                             @endforeach
                         </select>
@@ -118,6 +139,16 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
+                    @else
+                    <!-- Hidden field for vaccination type if no vaccines available -->
+                    <input type="hidden" id="vaccine_id" name="vaccine_id" value="">
+                    <div id="vaccineField" style="display: none;">
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            No vaccines available for vaccination appointments at this hospital.
+                        </div>
+                    </div>
+                    @endif
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -216,7 +247,13 @@
                 <div class="border rounded p-3">
                     <i class="fas fa-syringe fa-2x text-success mb-2"></i>
                     <h6>Vaccination</h6>
-                    <p class="small text-muted mb-0">COVID-19 Vaccination Center</p>
+                    <p class="small text-muted mb-0">
+                        @if($availableVaccines && $availableVaccines->count() > 0)
+                        {{ $availableVaccines->count() }} vaccines available
+                        @else
+                        Currently unavailable
+                        @endif
+                    </p>
                 </div>
             </div>
             <div class="col-md-3 col-6 mb-3 text-center">
@@ -245,6 +282,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         dateInput.min = tomorrow.toISOString().split('T')[0];
+        
+        // Set default to tomorrow if empty
+        if (!dateInput.value) {
+            dateInput.value = tomorrow.toISOString().split('T')[0];
+        }
     }
     
     // Initialize vaccine field based on current selection
@@ -256,13 +298,19 @@ function toggleVaccineField() {
     const vaccineField = document.getElementById('vaccineField');
     const vaccineSelect = document.getElementById('vaccine_id');
     
+    if (!vaccineField) return;
+    
     if (typeSelect.value === 'vaccination') {
         vaccineField.style.display = 'block';
-        vaccineSelect.required = true;
+        if (vaccineSelect) {
+            vaccineSelect.required = true;
+        }
     } else {
         vaccineField.style.display = 'none';
-        vaccineSelect.required = false;
-        vaccineSelect.value = '';
+        if (vaccineSelect) {
+            vaccineSelect.required = false;
+            vaccineSelect.value = '';
+        }
     }
 }
 
@@ -271,6 +319,7 @@ document.getElementById('appointmentForm').addEventListener('submit', function(e
     const typeSelect = document.getElementById('type');
     const vaccineSelect = document.getElementById('vaccine_id');
     const termsCheckbox = document.getElementById('terms');
+    const vaccineField = document.getElementById('vaccineField');
     
     if (!termsCheckbox.checked) {
         e.preventDefault();
@@ -278,10 +327,34 @@ document.getElementById('appointmentForm').addEventListener('submit', function(e
         return;
     }
     
-    if (typeSelect.value === 'vaccination' && !vaccineSelect.value) {
-        e.preventDefault();
-        alert('Please select a vaccine for vaccination appointment.');
-        return;
+    if (typeSelect.value === 'vaccination') {
+        // Check if vaccines are available
+        if (vaccineField && vaccineField.querySelector('.alert-warning')) {
+            e.preventDefault();
+            alert('Vaccination appointments are not available at this hospital.');
+            return;
+        }
+        
+        if (vaccineSelect && !vaccineSelect.value) {
+            e.preventDefault();
+            alert('Please select a vaccine for vaccination appointment.');
+            return;
+        }
+    }
+    
+    // Additional validation for date
+    const dateInput = document.getElementById('appointment_date');
+    if (dateInput.value) {
+        const selectedDate = new Date(dateInput.value);
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrow.setHours(0, 0, 0, 0);
+        
+        if (selectedDate < tomorrow) {
+            e.preventDefault();
+            alert('Appointment date must be at least tomorrow.');
+            return;
+        }
     }
 });
 </script>

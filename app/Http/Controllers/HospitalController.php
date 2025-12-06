@@ -10,6 +10,7 @@ use App\Models\TestResult;
 use App\Models\VaccinationRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB; // Add this import
 
 class HospitalController extends Controller
 {
@@ -17,6 +18,11 @@ class HospitalController extends Controller
     {
         $hospital = Auth::user()->hospital;
         
+        // FIXED: Use correct table reference for sum
+        $availableVaccines = DB::table('hospital_vaccine')
+            ->where('hospital_id', $hospital->id)
+            ->sum('quantity');
+
         $stats = [
             'total_appointments' => Appointment::where('hospital_id', $hospital->id)->count(),
             'today_appointments' => Appointment::where('hospital_id', $hospital->id)
@@ -25,7 +31,7 @@ class HospitalController extends Controller
             'pending_requests' => Appointment::where('hospital_id', $hospital->id)
                 ->where('status', 'pending')
                 ->count(),
-            'available_vaccines' => $hospital->vaccines()->sum('pivot.quantity')
+            'available_vaccines' => $availableVaccines // Use the fixed variable
         ];
 
         $recentAppointments = Appointment::with(['patient', 'vaccine'])
@@ -34,7 +40,7 @@ class HospitalController extends Controller
             ->limit(10)
             ->get();
 
-        return view('hospital.dashboard', compact('stats', 'recentAppointments'));
+        return view('hospital.dashboard', compact('stats', 'recentAppointments', 'hospital'));
     }
 
     // Patient Management
@@ -74,6 +80,12 @@ class HospitalController extends Controller
             if ($vaccine && $vaccine->available_doses > 0) {
                 $vaccine->available_doses -= 1;
                 $vaccine->save();
+                
+                // Also update pivot table quantity
+                DB::table('hospital_vaccine')
+                    ->where('hospital_id', $appointment->hospital_id)
+                    ->where('vaccine_id', $appointment->vaccine_id)
+                    ->decrement('quantity', 1);
             }
         }
         
@@ -172,21 +184,78 @@ class HospitalController extends Controller
         return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination recorded successfully.');
     }
 
-    // Vaccine Inventory
+    // Vaccine Inventory - FIXED METHODS
     public function vaccines()
     {
         $hospital = Auth::user()->hospital;
         $vaccines = Vaccine::where('status', 'available')->get();
-        $hospitalVaccines = $hospital->vaccines()->withPivot('quantity')->get();
+        
+        // Get hospital vaccines with pivot quantity
+        $hospitalVaccines = $hospital->vaccines()
+            ->withPivot('quantity')
+            ->get()
+            ->keyBy('id'); // Key by ID for easier access
 
-        return view('hospital.vaccines.index', compact('vaccines', 'hospitalVaccines'));
+        return view('hospital.vaccines.index', compact('vaccines', 'hospitalVaccines', 'hospital'));
     }
 
     public function updateVaccineInventory(Request $request)
     {
+        $request->validate([
+            'vaccines' => 'required|array',
+            'vaccines.*.vaccine_id' => 'required|exists:vaccines,id',
+            'vaccines.*.quantity' => 'required|integer|min:0'
+        ]);
+
         $hospital = Auth::user()->hospital;
-        $hospital->vaccines()->sync($request->vaccines);
+        
+        // Prepare sync data
+        $syncData = [];
+        foreach ($request->vaccines as $vaccineData) {
+            if (isset($vaccineData['quantity']) && $vaccineData['quantity'] > 0) {
+                $syncData[$vaccineData['vaccine_id']] = ['quantity' => $vaccineData['quantity']];
+            }
+        }
+        
+        // Sync the data (this will update existing and add new)
+        $hospital->vaccines()->sync($syncData);
 
         return redirect()->back()->with('success', 'Vaccine inventory updated successfully.');
+    }
+
+    // NEW METHOD: Update single vaccine quantity
+    public function updateVaccineQuantity(Request $request)
+    {
+        $request->validate([
+            'vaccine_id' => 'required|exists:vaccines,id',
+            'quantity' => 'required|integer|min:0'
+        ]);
+
+        $hospital = Auth::user()->hospital;
+        
+        // Update or attach the vaccine with quantity
+        $hospital->vaccines()->syncWithoutDetaching([
+            $request->vaccine_id => ['quantity' => $request->quantity]
+        ]);
+
+        return redirect()->back()->with('success', 'Vaccine quantity updated successfully.');
+    }
+    
+    // NEW METHOD: Get vaccine details for hospital
+    public function getVaccineDetails()
+    {
+        $hospital = Auth::user()->hospital;
+        
+        $vaccines = $hospital->vaccines()
+            ->withPivot('quantity')
+            ->get();
+            
+        return response()->json([
+            'success' => true,
+            'vaccines' => $vaccines,
+            'total_quantity' => DB::table('hospital_vaccine')
+                ->where('hospital_id', $hospital->id)
+                ->sum('quantity')
+        ]);
     }
 }

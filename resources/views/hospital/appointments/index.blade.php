@@ -1,103 +1,133 @@
 @extends('layouts.app')
 
-@section('title', 'Appointments')
-
 @section('content')
-<div class="row mb-4">
-    <div class="col-12">
-        <h2><i class="fas fa-calendar-alt"></i> Appointments</h2>
-        <p class="text-muted">Manage patient appointments</p>
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5>Appointment Management</h5>
+                    <div class="btn-group">
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#filterModal">
+                            <i class="fas fa-filter"></i> Filter
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Patient</th>
+                                    <th>Type</th>
+                                    <th>Date & Time</th>
+                                    <th>Vaccine</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($appointments as $appointment)
+                                <tr>
+                                    <td>#{{ $appointment->id }}</td>
+                                    <td>{{ $appointment->patient->name ?? 'N/A' }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ $appointment->type == 'test' ? 'info' : 'success' }}">
+                                            {{ ucfirst($appointment->type) }}
+                                        </span>
+                                    </td>
+                                    <td>{{ \Carbon\Carbon::parse($appointment->appointment_date)->format('d M Y, h:i A') }}</td>
+                                    <td>{{ $appointment->vaccine->name ?? 'N/A' }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ $appointment->status == 'approved' ? 'success' : ($appointment->status == 'pending' ? 'warning' : 'danger') }}">
+                                            {{ ucfirst($appointment->status) }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            @if($appointment->status == 'pending')
+                                            <form action="{{ route('hospital.appointments.update-status', $appointment->id) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <input type="hidden" name="status" value="approved">
+                                                <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                                            </form>
+                                            <form action="{{ route('hospital.appointments.update-status', $appointment->id) }}" method="POST" class="d-inline">
+                                                @csrf
+                                                <input type="hidden" name="status" value="rejected">
+                                                <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                                            </form>
+                                            @endif
+                                            
+                                            @if($appointment->type == 'test' && $appointment->status == 'approved')
+                                            <a href="{{ route('hospital.test-results.create', $appointment->id) }}" class="btn btn-info btn-sm">
+                                                <i class="fas fa-file-medical"></i> Result
+                                            </a>
+                                            @endif
+                                            
+                                            @if($appointment->type == 'vaccination' && $appointment->status == 'approved')
+                                            <a href="{{ route('hospital.vaccinations.create', $appointment->id) }}" class="btn btn-warning btn-sm">
+                                                <i class="fas fa-syringe"></i> Vaccinate
+                                            </a>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    {{ $appointments->links() }}
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
-<div class="card">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Patient</th>
-                        <th>Type</th>
-                        <th>Date & Time</th>
-                        <th>Vaccine</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($appointments as $appointment)
-                    <tr>
-                        <td>{{ $loop->iteration }}</td>
-                        <td>{{ $appointment->patient->name }}</td>
-                        <td>
-                            <span class="badge bg-{{ $appointment->type == 'test' ? 'info' : 'success' }}">
-                                {{ ucfirst($appointment->type) }}
-                            </span>
-                        </td>
-                        <td>
-                            {{ $appointment->appointment_date->format('d M Y') }}
-                            <br>
-                            <small class="text-muted">{{ $appointment->appointment_time }}</small>
-                        </td>
-                        <td>
-                            @if($appointment->vaccine)
-                                {{ $appointment->vaccine->name }}
-                            @else
-                                <span class="text-muted">N/A</span>
-                            @endif
-                        </td>
-                        <td>
-                            <span class="badge badge-{{ $appointment->status }}">
-                                {{ ucfirst($appointment->status) }}
-                            </span>
-                        </td>
-                        <td>
-                            <div class="btn-group btn-group-sm">
-                                @if($appointment->status == 'pending')
-                                    <form action="{{ route('hospital.appointments.status', $appointment->id) }}" 
-                                          method="POST" class="d-inline">
-                                        @csrf
-                                        <input type="hidden" name="status" value="approved">
-                                        <button type="submit" class="btn btn-success btn-sm" 
-                                                onclick="return confirm('Approve this appointment?')">
-                                            <i class="fas fa-check"></i>
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('hospital.appointments.status', $appointment->id) }}" 
-                                          method="POST" class="d-inline">
-                                        @csrf
-                                        <input type="hidden" name="status" value="rejected">
-                                        <button type="submit" class="btn btn-danger btn-sm" 
-                                                onclick="return confirm('Reject this appointment?')">
-                                            <i class="fas fa-times"></i>
-                                        </button>
-                                    </form>
-                                @endif
-                                
-                                @if($appointment->status == 'approved' && $appointment->type == 'test')
-                                    <a href="{{ route('hospital.test-results.create', $appointment->id) }}" 
-                                       class="btn btn-info btn-sm">
-                                        <i class="fas fa-file-medical"></i> Add Result
-                                    </a>
-                                @endif
-                                
-                                @if($appointment->status == 'approved' && $appointment->type == 'vaccination')
-                                    <a href="{{ route('hospital.vaccinations.create', $appointment->id) }}" 
-                                       class="btn btn-warning btn-sm">
-                                        <i class="fas fa-syringe"></i> Record Vaccination
-                                    </a>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        
-        <div class="d-flex justify-content-center">
-            {{ $appointments->links() }}
+<!-- Filter Modal -->
+<div class="modal fade" id="filterModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="GET" action="{{ route('hospital.appointments') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Filter Appointments</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-select">
+                            <option value="">All Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Type</label>
+                        <select name="type" class="form-select">
+                            <option value="">All Types</option>
+                            <option value="test">Test</option>
+                            <option value="vaccination">Vaccination</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">From Date</label>
+                            <input type="date" name="from_date" class="form-control">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">To Date</label>
+                            <input type="date" name="to_date" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Apply Filter</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
