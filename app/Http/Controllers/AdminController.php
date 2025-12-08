@@ -10,8 +10,8 @@ use App\Models\TestResult;
 use App\Models\VaccinationRecord;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Carbon\Carbon;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class AdminController extends Controller
 {
@@ -28,57 +28,248 @@ class AdminController extends Controller
             'available_vaccines' => Vaccine::where('available_doses', '>', 0)->count()
         ];
 
-        $recentAppointments = Appointment::with(['patient', 'hospital'])
+        $recentAppointments = Appointment::with(['patient', 'hospital', 'vaccine'])
             ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get();
 
-        return view('admin.dashboard', compact('stats', 'recentAppointments'));
+        $recentPatients = User::where('role', 'patient')
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
+
+        $recentHospitals = Hospital::with('user')
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
+
+        return view('admin.dashboard', compact('stats', 'recentAppointments', 'recentPatients', 'recentHospitals'));
     }
 
-    // Patient Management
-    public function patients()
+    // ============ PATIENT MANAGEMENT ============
+    public function patients(Request $request)
     {
-        $patients = User::where('role', 'patient')->paginate(10);
+        $query = User::where('role', 'patient');
+        
+        // Apply filters
+        if ($request->has('city') && $request->city != '') {
+            $query->where('city', 'like', '%' . $request->city . '%');
+        }
+        
+        if ($request->has('from_date') && $request->from_date != '') {
+            $query->whereDate('created_at', '>=', $request->from_date);
+        }
+        
+        if ($request->has('to_date') && $request->to_date != '') {
+            $query->whereDate('created_at', '<=', $request->to_date);
+        }
+        
+        if ($request->has('status') && $request->status != '') {
+            $query->where('status', $request->status);
+        }
+        
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('email', 'like', '%' . $search . '%')
+                  ->orWhere('phone', 'like', '%' . $search . '%');
+            });
+        }
+
+        $patients = $query->orderBy('created_at', 'desc')
+                          ->paginate(10);
+
         return view('admin.patients.index', compact('patients'));
     }
 
     public function patientDetails($id)
     {
-        $patient = User::with(['appointments' => function($query) {
-            $query->with(['hospital', 'testResult', 'vaccinationRecord']);
-        }])->findOrFail($id);
+        $patient = User::with([
+            'appointments' => function($query) {
+                $query->with(['hospital', 'testResult', 'vaccinationRecord', 'vaccine']);
+            },
+            'testResults' => function($query) {
+                $query->with(['appointment.hospital']);
+            },
+            'vaccinationRecords' => function($query) {
+                $query->with(['appointment.hospital', 'appointment.vaccine']);
+            }
+        ])->findOrFail($id);
 
-        return view('admin.patients.show', compact('patient'));
+        $patientStats = [
+            'total_appointments' => $patient->appointments->count(),
+            'test_appointments' => $patient->appointments->where('type', 'test')->count(),
+            'vaccination_appointments' => $patient->appointments->where('type', 'vaccination')->count(),
+            'positive_tests' => $patient->testResults->where('result', 'positive')->count(),
+            'total_vaccine_doses' => $patient->vaccinationRecords->count(),
+        ];
+
+        return view('admin.patients.show', compact('patient', 'patientStats'));
     }
 
-    // Hospital Management
-    public function hospitals()
+    // ✅ ADDED: Show edit form for patient
+    public function patientEdit($id)
     {
-        $hospitals = Hospital::with('user')->paginate(10);
+        $patient = User::where('role', 'patient')->findOrFail($id);
+        return view('admin.patients.edit', compact('patient'));
+    }
+
+    // ✅ ADDED: Update patient
+    public function patientUpdate(Request $request, $id)
+    {
+        $patient = User::where('role', 'patient')->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email,' . $id,
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string|max:500',
+            'city' => 'nullable|string|max:100',
+            'state' => 'nullable|string|max:100',
+            'pincode' => 'nullable|string|max:10',
+            'dob' => 'nullable|date',
+            'gender' => 'nullable|in:male,female,other'
+        ]);
+
+        $patient->update($validated);
+
+        return redirect()->route('admin.patients')
+            ->with('success', 'Patient updated successfully.');
+    }
+
+    // ✅ ADDED: Delete patient
+    public function patientDestroy($id)
+    {
+        $patient = User::where('role', 'patient')->findOrFail($id);
+        $patient->delete();
+
+        return redirect()->route('admin.patients')
+            ->with('success', 'Patient deleted successfully.');
+    }
+
+    public function updatePatientStatus(Request $request, $id)
+    {
+        $request->validate([
+            'status' => 'required|in:active,inactive,suspended'
+        ]);
+
+        $patient = User::findOrFail($id);
+        $patient->status = $request->status;
+        $patient->save();
+
+        return redirect()->back()->with('success', 'Patient status updated successfully.');
+    }
+
+    // ============ HOSPITAL MANAGEMENT ============
+    public function hospitals(Request $request)
+    {
+        $query = Hospital::with(['user', 'vaccines']);
+        
+        if ($request->has('status') && $request->status != '') {
+            $query->where('status', $request->status);
+        }
+        
+        if ($request->has('city') && $request->city != '') {
+            $query->where('city', 'like', '%' . $request->city . '%');
+        }
+        
+        if ($request->has('state') && $request->state != '') {
+            $query->where('state', 'like', '%' . $request->state . '%');
+        }
+        
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('hospital_name', 'like', '%' . $search . '%')
+                  ->orWhere('license_number', 'like', '%' . $search . '%')
+                  ->orWhere('contact_person', 'like', '%' . $search . '%')
+                  ->orWhere('contact_phone', 'like', '%' . $search . '%');
+            });
+        }
+
+        $query->withCount(['appointments' => function($q) {
+            $q->where('status', 'completed');
+        }]);
+
+        $hospitals = $query->orderBy('created_at', 'desc')
+                           ->paginate(10);
+
         return view('admin.hospitals.index', compact('hospitals'));
     }
 
     public function updateHospitalStatus(Request $request, $id)
     {
+        $request->validate([
+            'status' => 'required|in:pending,approved,rejected,suspended'
+        ]);
+
         $hospital = Hospital::findOrFail($id);
         $hospital->status = $request->status;
         $hospital->save();
+
+        if ($hospital->user) {
+            $hospital->user->status = $request->status == 'approved' ? 'active' : 'inactive';
+            $hospital->user->save();
+        }
 
         return redirect()->back()->with('success', 'Hospital status updated successfully.');
     }
 
     public function hospitalDetails($id)
     {
-        $hospital = Hospital::with(['user', 'vaccines', 'appointments'])->findOrFail($id);
-        return view('admin.hospitals.show', compact('hospital'));
+        $hospital = Hospital::with([
+            'user',
+            'vaccines' => function($query) {
+                $query->withPivot('quantity');
+            },
+            'appointments' => function($query) {
+                $query->with(['patient', 'vaccine', 'testResult', 'vaccinationRecord'])
+                      ->orderBy('appointment_date', 'desc')
+                      ->limit(10);
+            }
+        ])->findOrFail($id);
+
+        $stats = [
+            'total_appointments' => $hospital->appointments()->count(),
+            'pending_appointments' => $hospital->appointments()->where('status', 'pending')->count(),
+            'completed_tests' => $hospital->appointments()->where('type', 'test')->where('status', 'completed')->count(),
+            'completed_vaccinations' => $hospital->appointments()->where('type', 'vaccination')->where('status', 'completed')->count(),
+            'total_vaccines' => $hospital->vaccines()->sum('hospital_vaccine.quantity'),
+            'available_vaccine_types' => $hospital->vaccines()->count(),
+        ];
+
+        return view('admin.hospitals.show', compact('hospital', 'stats'));
     }
 
-    // Vaccine Management
-    public function vaccines()
+    // ============ VACCINE MANAGEMENT ============
+    public function vaccines(Request $request)
     {
-        $vaccines = Vaccine::paginate(10);
-        return view('admin.vaccines.index', compact('vaccines'));
+        $query = Vaccine::query();
+        
+        if ($request->has('status') && $request->status != '') {
+            $query->where('status', $request->status);
+        }
+        
+        if ($request->has('manufacturer') && $request->manufacturer != '') {
+            $query->where('manufacturer', 'like', '%' . $request->manufacturer . '%');
+        }
+        
+        if ($request->has('search') && $request->search != '') {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        $vaccines = $query->orderBy('created_at', 'desc')
+                          ->paginate(10);
+
+        $vaccineStats = [
+            'total_vaccines' => Vaccine::count(),
+            'available_vaccines' => Vaccine::where('status', 'available')->count(),
+            'total_doses' => Vaccine::sum('total_doses'),
+            'available_doses' => Vaccine::sum('available_doses'),
+        ];
+
+        return view('admin.vaccines.index', compact('vaccines', 'vaccineStats'));
     }
 
     public function createVaccine()
@@ -89,19 +280,62 @@ class AdminController extends Controller
     public function storeVaccine(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|max:255|unique:vaccines,name',
             'manufacturer' => 'required|string|max:255',
-            'total_doses' => 'required|integer|min:1',
-            'available_doses' => 'required|integer|min:0'
+            'type' => 'nullable|string|max:100',
+            'description' => 'nullable|string',
+            'doses_required' => 'required|integer|min:1|max:3',
+            'total_doses' => 'required|integer|min:0',
+            'available_doses' => 'required|integer|min:0|lte:total_doses',
+            'status' => 'required|in:available,unavailable'
         ]);
 
-        Vaccine::create($request->all());
+        Vaccine::create([
+            'name' => $request->name,
+            'manufacturer' => $request->manufacturer,
+            'type' => $request->type,
+            'description' => $request->description,
+            'doses_required' => $request->doses_required,
+            'total_doses' => $request->total_doses,
+            'available_doses' => $request->available_doses,
+            'status' => $request->status
+        ]);
 
         return redirect()->route('admin.vaccines')->with('success', 'Vaccine added successfully.');
     }
 
+    public function editVaccine($id)
+    {
+        $vaccine = Vaccine::findOrFail($id);
+        return view('admin.vaccines.edit', compact('vaccine'));
+    }
+
+    public function updateVaccine(Request $request, $id)
+    {
+        $vaccine = Vaccine::findOrFail($id);
+        
+        $request->validate([
+            'name' => 'required|string|max:255|unique:vaccines,name,' . $vaccine->id,
+            'manufacturer' => 'required|string|max:255',
+            'type' => 'nullable|string|max:100',
+            'description' => 'nullable|string',
+            'doses_required' => 'required|integer|min:1|max:3',
+            'total_doses' => 'required|integer|min:0',
+            'available_doses' => 'required|integer|min:0|lte:total_doses',
+            'status' => 'required|in:available,unavailable'
+        ]);
+
+        $vaccine->update($request->all());
+
+        return redirect()->route('admin.vaccines')->with('success', 'Vaccine updated successfully.');
+    }
+
     public function updateVaccineStatus(Request $request, $id)
     {
+        $request->validate([
+            'status' => 'required|in:available,unavailable'
+        ]);
+
         $vaccine = Vaccine::findOrFail($id);
         $vaccine->status = $request->status;
         $vaccine->save();
@@ -109,53 +343,124 @@ class AdminController extends Controller
         return redirect()->back()->with('success', 'Vaccine status updated successfully.');
     }
 
-    // Reports
+    public function destroyVaccine($id)
+    {
+        $vaccine = Vaccine::findOrFail($id);
+        
+        if ($vaccine->appointments()->exists()) {
+            return redirect()->back()->with('error', 'Cannot delete vaccine. It has associated appointments.');
+        }
+        
+        if ($vaccine->hospitals()->exists()) {
+            return redirect()->back()->with('error', 'Cannot delete vaccine. It is assigned to hospitals.');
+        }
+        
+        $vaccine->delete();
+
+        return redirect()->route('admin.vaccines')->with('success', 'Vaccine deleted successfully.');
+    }
+
+    // ============ REPORTS ============
     public function reports()
     {
-        return view('admin.reports.index');
+        $reportStats = [
+            'total_test_reports' => TestResult::count(),
+            'total_vaccination_records' => VaccinationRecord::count(),
+            'this_month_tests' => TestResult::whereMonth('test_date', now()->month)->count(),
+            'this_month_vaccinations' => VaccinationRecord::whereMonth('vaccination_date', now()->month)->count(),
+        ];
+
+        return view('admin.reports.index', compact('reportStats'));
     }
 
     public function generateReport(Request $request)
     {
         $request->validate([
-            'report_type' => 'required|in:test,vaccination',
-            'period' => 'required|in:today,week,month,custom'
+            'report_type' => 'required|in:test,vaccination,appointments,hospitals,patients',
+            'period' => 'required|in:today,week,month,year,custom',
+            'export' => 'nullable|in:excel,pdf,view'
         ]);
 
-        $startDate = $request->start_date;
-        $endDate = $request->end_date;
+        $exportFormat = $request->export ?? 'view';
+        $reportType = $request->report_type;
+        $period = $request->period;
 
-        if ($request->period === 'today') {
+        // Set date range
+        if ($period === 'today') {
             $startDate = today();
             $endDate = today();
-        } elseif ($request->period === 'week') {
+        } elseif ($period === 'week') {
             $startDate = now()->startOfWeek();
             $endDate = now()->endOfWeek();
-        } elseif ($request->period === 'month') {
+        } elseif ($period === 'month') {
             $startDate = now()->startOfMonth();
             $endDate = now()->endOfMonth();
-        }
-
-        if ($request->report_type === 'test') {
-            $data = TestResult::with(['appointment.patient', 'appointment.hospital'])
-                ->whereBetween('test_date', [$startDate, $endDate])
-                ->get();
+        } elseif ($period === 'year') {
+            $startDate = now()->startOfYear();
+            $endDate = now()->endOfYear();
         } else {
-            $data = VaccinationRecord::with(['appointment.patient', 'appointment.hospital', 'appointment.vaccine'])
-                ->whereBetween('vaccination_date', [$startDate, $endDate])
-                ->get();
+            $startDate = $request->start_date ?? now()->subMonth();
+            $endDate = $request->end_date ?? now();
         }
 
-        if ($request->has('export') && $request->export === 'excel') {
-            return $this->exportToExcel($data, $request->report_type, $startDate, $endDate);
+        // Generate report based on type
+        switch ($reportType) {
+            case 'test':
+                $data = TestResult::with(['appointment.patient', 'appointment.hospital'])
+                    ->whereBetween('test_date', [$startDate, $endDate])
+                    ->get();
+                $title = 'COVID Test Reports';
+                $view = 'admin.reports.test';
+                break;
+                
+            case 'vaccination':
+                $data = VaccinationRecord::with(['appointment.patient', 'appointment.hospital', 'appointment.vaccine'])
+                    ->whereBetween('vaccination_date', [$startDate, $endDate])
+                    ->get();
+                $title = 'Vaccination Reports';
+                $view = 'admin.reports.vaccination';
+                break;
+                
+            case 'appointments':
+                $data = Appointment::with(['patient', 'hospital', 'vaccine'])
+                    ->whereBetween('appointment_date', [$startDate, $endDate])
+                    ->get();
+                $title = 'Appointment Reports';
+                $view = 'admin.reports.appointments';
+                break;
+                
+            case 'hospitals':
+                $data = Hospital::with(['user', 'vaccines'])
+                    ->whereBetween('created_at', [$startDate, $endDate])
+                    ->get();
+                $title = 'Hospital Reports';
+                $view = 'admin.reports.hospitals';
+                break;
+                
+            case 'patients':
+                $data = User::where('role', 'patient')
+                    ->whereBetween('created_at', [$startDate, $endDate])
+                    ->get();
+                $title = 'Patient Reports';
+                $view = 'admin.reports.patients';
+                break;
+                
+            default:
+                return redirect()->back()->with('error', 'Invalid report type.');
         }
 
-        return view('admin.reports.result', compact('data', 'startDate', 'endDate'));
+        if ($exportFormat === 'excel') {
+            return $this->exportToExcel($data, $reportType, $startDate, $endDate, $title);
+        } elseif ($exportFormat === 'pdf') {
+            return $this->exportToPDF($data, $reportType, $startDate, $endDate, $title);
+        }
+
+        return view($view, compact('data', 'startDate', 'endDate', 'title', 'reportType'));
     }
 
-    private function exportToExcel($data, $type, $startDate, $endDate)
+    private function exportToExcel($data, $type, $startDate, $endDate, $title)
     {
-        $filename = $type . '_report_' . $startDate . '_to_' . $endDate . '.xls';
+        $filename = strtolower(str_replace(' ', '_', $title)) . '_' . $startDate . '_to_' . $endDate . '.xls';
         
         header("Content-Type: application/vnd.ms-excel");
         header("Content-Disposition: attachment; filename=\"$filename\"");
@@ -171,35 +476,189 @@ class AdminController extends Controller
         exit();
     }
 
+    private function exportToPDF($data, $type, $startDate, $endDate, $title)
+    {
+        if (app()->bound('dompdf.wrapper')) {
+            $pdf = app('dompdf.wrapper');
+            $pdf->loadView('admin.reports.pdf-template', [
+                'data' => $data,
+                'type' => $type,
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+                'title' => $title
+            ]);
+            
+            $filename = strtolower(str_replace(' ', '_', $title)) . '_' . $startDate . '_to_' . $endDate . '.pdf';
+            
+            return $pdf->download($filename);
+        }
+
+        return response()->view('admin.reports.pdf-template', [
+            'data' => $data,
+            'type' => $type,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'title' => $title
+        ])->header('Content-Type', 'text/html');
+    }
+
     private function formatRow($row, $type)
     {
-        if ($type === 'test') {
-            return [
-                'Patient Name' => $row->appointment->patient->name ?? 'N/A',
-                'Hospital' => $row->appointment->hospital->hospital_name ?? 'N/A',
-                'Test Date' => $row->test_date,
-                'Result' => $row->result,
-                'Tested By' => $row->tested_by
-            ];
-        } else {
-            return [
-                'Patient Name' => $row->appointment->patient->name ?? 'N/A',
-                'Hospital' => $row->appointment->hospital->hospital_name ?? 'N/A',
-                'Vaccine' => $row->appointment->vaccine->name ?? 'N/A',
-                'Dose Number' => $row->dose_number,
-                'Vaccination Date' => $row->vaccination_date,
-                'Batch Number' => $row->batch_number
-            ];
+        switch ($type) {
+            case 'test':
+                return [
+                    'Patient Name' => $row->appointment->patient->name ?? 'N/A',
+                    'Hospital' => $row->appointment->hospital->hospital_name ?? 'N/A',
+                    'Test Date' => $row->test_date,
+                    'Result' => $row->result,
+                    'Tested By' => $row->tested_by,
+                    'Notes' => $row->notes ?? 'N/A'
+                ];
+                
+            case 'vaccination':
+                return [
+                    'Patient Name' => $row->appointment->patient->name ?? 'N/A',
+                    'Hospital' => $row->appointment->hospital->hospital_name ?? 'N/A',
+                    'Vaccine' => $row->appointment->vaccine->name ?? 'N/A',
+                    'Dose Number' => $row->dose_number,
+                    'Vaccination Date' => $row->vaccination_date,
+                    'Batch Number' => $row->batch_number,
+                    'Administered By' => $row->administered_by
+                ];
+                
+            case 'appointments':
+                return [
+                    'Patient' => $row->patient->name ?? 'N/A',
+                    'Hospital' => $row->hospital->hospital_name ?? 'N/A',
+                    'Type' => $row->type,
+                    'Appointment Date' => $row->appointment_date,
+                    'Status' => $row->status,
+                    'Vaccine' => $row->vaccine->name ?? 'N/A'
+                ];
+                
+            case 'hospitals':
+                return [
+                    'Hospital Name' => $row->hospital_name,
+                    'License Number' => $row->license_number,
+                    'Contact Person' => $row->contact_person,
+                    'Phone' => $row->contact_phone,
+                    'Address' => $row->address,
+                    'City' => $row->city,
+                    'State' => $row->state,
+                    'Status' => $row->status
+                ];
+                
+            case 'patients':
+                return [
+                    'Name' => $row->name,
+                    'Email' => $row->email,
+                    'Phone' => $row->phone ?? 'N/A',
+                    'Address' => $row->address ?? 'N/A',
+                    'City' => $row->city ?? 'N/A',
+                    'State' => $row->state ?? 'N/A',
+                    'Registered Date' => $row->created_at->format('Y-m-d')
+                ];
+                
+            default:
+                return [];
         }
     }
 
-    // Booking Details
-    public function bookings()
+    // ============ BOOKINGS ============
+    public function bookings(Request $request)
     {
-        $appointments = Appointment::with(['patient', 'hospital', 'vaccine'])
-            ->orderBy('appointment_date', 'desc')
-            ->paginate(20);
+        $query = Appointment::with(['patient', 'hospital', 'vaccine', 'testResult', 'vaccinationRecord']);
+        
+        if ($request->has('status') && $request->status != '') {
+            $query->where('status', $request->status);
+        }
+        
+        if ($request->has('type') && $request->type != '') {
+            $query->where('type', $request->type);
+        }
+        
+        if ($request->has('hospital_id') && $request->hospital_id != '') {
+            $query->where('hospital_id', $request->hospital_id);
+        }
+        
+        if ($request->has('from_date') && $request->from_date != '') {
+            $query->whereDate('appointment_date', '>=', $request->from_date);
+        }
+        
+        if ($request->has('to_date') && $request->to_date != '') {
+            $query->whereDate('appointment_date', '<=', $request->to_date);
+        }
+        
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->whereHas('patient', function($q2) use ($search) {
+                    $q2->where('name', 'like', '%' . $search . '%');
+                })
+                ->orWhereHas('hospital', function($q2) use ($search) {
+                    $q2->where('hospital_name', 'like', '%' . $search . '%');
+                });
+            });
+        }
 
-        return view('admin.bookings.index', compact('appointments'));
+        $hospitals = Hospital::where('status', 'approved')->get();
+
+        $appointments = $query->orderBy('appointment_date', 'desc')
+                              ->paginate(20);
+
+        return view('admin.bookings.index', compact('appointments', 'hospitals'));
+    }
+
+    // ============ ADMIN PROFILE ============
+    public function profile()
+    {
+        $admin = auth()->user();
+        return view('admin.profile', compact('admin'));
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $admin = auth()->user();
+        
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email,' . $admin->id,
+            'phone' => 'nullable|string|max:20',
+            'current_password' => 'nullable|required_with:new_password',
+            'new_password' => 'nullable|min:8|confirmed'
+        ]);
+
+        $admin->name = $request->name;
+        $admin->email = $request->email;
+        $admin->phone = $request->phone;
+        
+        if ($request->filled('new_password')) {
+            if (!Hash::check($request->current_password, $admin->password)) {
+                return redirect()->back()->with('error', 'Current password is incorrect.');
+            }
+            $admin->password = Hash::make($request->new_password);
+        }
+        
+        $admin->save();
+
+        return redirect()->route('admin.profile')->with('success', 'Profile updated successfully.');
+    }
+
+    // ============ DASHBOARD STATS API ============
+    public function getDashboardStats()
+    {
+        $today = today();
+        $yesterday = today()->subDay();
+        
+        $stats = [
+            'today_appointments' => Appointment::whereDate('appointment_date', $today)->count(),
+            'yesterday_appointments' => Appointment::whereDate('appointment_date', $yesterday)->count(),
+            'new_patients_today' => User::where('role', 'patient')->whereDate('created_at', $today)->count(),
+            'new_hospitals_today' => Hospital::whereDate('created_at', $today)->count(),
+            'positive_cases_today' => TestResult::where('result', 'positive')->whereDate('test_date', $today)->count(),
+            'vaccinations_today' => VaccinationRecord::whereDate('vaccination_date', $today)->count(),
+        ];
+        
+        return response()->json($stats);
     }
 }

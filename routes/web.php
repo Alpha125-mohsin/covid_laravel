@@ -22,20 +22,24 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     
-    // Patient Management
+    // ✅ Patient Management - UPDATED with all CRUD routes
     Route::get('/patients', [AdminController::class, 'patients'])->name('patients');
     Route::get('/patients/{id}', [AdminController::class, 'patientDetails'])->name('patients.show');
+    Route::get('/patients/{id}/edit', [AdminController::class, 'patientEdit'])->name('patients.edit'); // ✅ ADDED
+    Route::put('/patients/{id}', [AdminController::class, 'patientUpdate'])->name('patients.update'); // ✅ ADDED
+    Route::delete('/patients/{id}', [AdminController::class, 'patientDestroy'])->name('patients.destroy'); // ✅ ADDED
+    Route::post('/patients/{id}/status', [AdminController::class, 'updatePatientStatus'])->name('patients.update-status');
     
     // Hospital Management
     Route::get('/hospitals', [AdminController::class, 'hospitals'])->name('hospitals');
-    Route::post('/hospitals/{id}/status', [AdminController::class, 'updateHospitalStatus'])->name('hospitals.status');
     Route::get('/hospitals/{id}', [AdminController::class, 'hospitalDetails'])->name('hospitals.show');
+    Route::post('/hospitals/{id}/status', [AdminController::class, 'updateHospitalStatus'])->name('hospitals.update-status');
     
     // Vaccine Management
     Route::get('/vaccines', [AdminController::class, 'vaccines'])->name('vaccines');
     Route::get('/vaccines/create', [AdminController::class, 'createVaccine'])->name('vaccines.create');
     Route::post('/vaccines', [AdminController::class, 'storeVaccine'])->name('vaccines.store');
-    Route::post('/vaccines/{id}/status', [AdminController::class, 'updateVaccineStatus'])->name('vaccines.status');
+    Route::post('/vaccines/{id}/status', [AdminController::class, 'updateVaccineStatus'])->name('vaccines.update-status');
     
     // Reports
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports');
@@ -54,7 +58,7 @@ Route::prefix('hospital')->name('hospital.')->group(function () {
     
     // Appointment Management
     Route::get('/appointments', [HospitalController::class, 'appointments'])->name('appointments');
-    Route::post('/appointments/{id}/status', [HospitalController::class, 'updateAppointmentStatus'])->name('appointments.status');
+    Route::post('/appointments/{id}/status', [HospitalController::class, 'updateAppointmentStatus'])->name('appointments.update-status');
     
     // Test Results
     Route::get('/test-results', [HospitalController::class, 'testResults'])->name('test-results');
