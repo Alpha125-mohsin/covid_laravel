@@ -198,23 +198,6 @@ class AdminController extends Controller
         return view('admin.hospitals.index', compact('hospitals'));
     }
 
-    public function updateHospitalStatus(Request $request, $id)
-    {
-        $request->validate([
-            'status' => 'required|in:pending,approved,rejected,suspended'
-        ]);
-
-        $hospital = Hospital::findOrFail($id);
-        $hospital->status = $request->status;
-        $hospital->save();
-
-        if ($hospital->user) {
-            $hospital->user->status = $request->status == 'approved' ? 'active' : 'inactive';
-            $hospital->user->save();
-        }
-
-        return redirect()->back()->with('success', 'Hospital status updated successfully.');
-    }
 
     public function hospitalDetails($id)
     {
@@ -242,35 +225,118 @@ class AdminController extends Controller
         return view('admin.hospitals.show', compact('hospital', 'stats'));
     }
 
-    // ============ VACCINE MANAGEMENT ============
-    public function vaccines(Request $request)
-    {
-        $query = Vaccine::query();
-        
-        if ($request->has('status') && $request->status != '') {
-            $query->where('status', $request->status);
-        }
-        
-        if ($request->has('manufacturer') && $request->manufacturer != '') {
-            $query->where('manufacturer', 'like', '%' . $request->manufacturer . '%');
-        }
-        
-        if ($request->has('search') && $request->search != '') {
-            $query->where('name', 'like', '%' . $request->search . '%');
-        }
+    public function updateHospital(Request $request, $id)
+{
+    $hospital = Hospital::findOrFail($id);
+    
+    $request->validate([
+        'hospital_name' => 'required|string|max:255',
+        'license_number' => 'required|string|max:100',
+        'contact_person' => 'required|string|max:255',
+        'contact_phone' => 'required|string|max:20',
+        'address' => 'required|string|max:500',
+        'city' => 'required|string|max:100',
+        'state' => 'required|string|max:100',
+        'pincode' => 'required|string|max:10'
+    ]);
+    
+    $hospital->update($request->only([
+        'hospital_name', 'license_number', 'contact_person', 
+        'contact_phone', 'address', 'city', 'state', 'pincode'
+    ]));
+    
+    return redirect()->back()->with('success', 'Hospital details updated successfully.');
+}
+public function updateHospitalStatus(Request $request, $id)
+{
+    $request->validate([
+        'status' => 'required|in:pending,approved,rejected,suspended'
+    ]);
 
-        $vaccines = $query->orderBy('created_at', 'desc')
-                          ->paginate(10);
+    $hospital = Hospital::findOrFail($id);
+    $hospital->status = $request->status;
+    $hospital->save();
 
-        $vaccineStats = [
-            'total_vaccines' => Vaccine::count(),
-            'available_vaccines' => Vaccine::where('status', 'available')->count(),
-            'total_doses' => Vaccine::sum('total_doses'),
-            'available_doses' => Vaccine::sum('available_doses'),
+    // Update associated user status if exists
+    if ($hospital->user) {
+        // Map hospital status to user status
+        $userStatusMap = [
+            'approved' => 'active',
+            'pending' => 'pending',
+            'rejected' => 'inactive',
+            'suspended' => 'suspended'
         ];
-
-        return view('admin.vaccines.index', compact('vaccines', 'vaccineStats'));
+        
+        $hospital->user->status = $userStatusMap[$request->status] ?? 'active';
+        $hospital->user->save();
     }
+
+    return redirect()->back()->with('success', 'Hospital status updated successfully.');
+}
+
+    // ============ VACCINE MANAGEMENT ============
+    // public function vaccines(Request $request)
+    // {
+    //     $query = Vaccine::query();
+        
+    //     if ($request->has('status') && $request->status != '') {
+    //         $query->where('status', $request->status);
+    //     }
+        
+    //     if ($request->has('manufacturer') && $request->manufacturer != '') {
+    //         $query->where('manufacturer', 'like', '%' . $request->manufacturer . '%');
+    //     }
+        
+    //     if ($request->has('search') && $request->search != '') {
+    //         $query->where('name', 'like', '%' . $request->search . '%');
+    //     }
+
+    //     $vaccines = $query->orderBy('created_at', 'desc')
+    //                       ->paginate(10);
+
+    //     $vaccineStats = [
+    //         'total_vaccines' => Vaccine::count(),
+    //         'available_vaccines' => Vaccine::where('status', 'available')->count(),
+    //         'total_doses' => Vaccine::sum('total_doses'),
+    //         'available_doses' => Vaccine::sum('available_doses'),
+    //     ];
+
+    //     return view('admin.vaccines.index', compact('vaccines', 'vaccineStats'));
+    // }
+
+    public function vaccines(Request $request)
+{
+    // ✅ Add this line to fix existing records (temporary)
+    \App\Models\Vaccine::whereNull('doses_required')->orWhere('doses_required', 0)->update(['doses_required' => 2]);
+    
+    $query = Vaccine::query();
+    
+    // Apply filters
+    if ($request->has('status') && $request->status != '') {
+        $query->where('status', $request->status);
+    }
+    
+    if ($request->has('manufacturer') && $request->manufacturer != '') {
+        $query->where('manufacturer', 'like', '%' . $request->manufacturer . '%');
+    }
+    
+    if ($request->has('search') && $request->search != '') {
+        $query->where('name', 'like', '%' . $request->search . '%');
+    }
+
+    $vaccines = $query->orderBy('created_at', 'desc')
+                      ->paginate(10);
+
+    // Get total statistics
+    $vaccineStats = [
+        'total_vaccines' => Vaccine::count(),
+        'available_vaccines' => Vaccine::where('status', 'available')->count(),
+        'total_doses' => Vaccine::sum('total_doses'),
+        'available_doses' => Vaccine::sum('available_doses'),
+    ];
+
+    return view('admin.vaccines.index', compact('vaccines', 'vaccineStats'));
+}
 
     public function createVaccine()
     {
@@ -278,31 +344,22 @@ class AdminController extends Controller
     }
 
     public function storeVaccine(Request $request)
-    {
-        $request->validate([
-            'name' => 'required|string|max:255|unique:vaccines,name',
-            'manufacturer' => 'required|string|max:255',
-            'type' => 'nullable|string|max:100',
-            'description' => 'nullable|string',
-            'doses_required' => 'required|integer|min:1|max:3',
-            'total_doses' => 'required|integer|min:0',
-            'available_doses' => 'required|integer|min:0|lte:total_doses',
-            'status' => 'required|in:available,unavailable'
-        ]);
+{
+    $request->validate([
+        'name' => 'required|string|max:255|unique:vaccines,name',
+        'manufacturer' => 'required|string|max:255',
+        'type' => 'nullable|string|max:100',
+        'description' => 'nullable|string',
+        'doses_required' => 'required|integer|min:1|max:3',
+        'total_doses' => 'required|integer|min:0',
+        'available_doses' => 'required|integer|min:0|lte:total_doses',
+        'status' => 'required|in:available,unavailable'
+    ]);
 
-        Vaccine::create([
-            'name' => $request->name,
-            'manufacturer' => $request->manufacturer,
-            'type' => $request->type,
-            'description' => $request->description,
-            'doses_required' => $request->doses_required,
-            'total_doses' => $request->total_doses,
-            'available_doses' => $request->available_doses,
-            'status' => $request->status
-        ]);
+    Vaccine::create($request->all());
 
-        return redirect()->route('admin.vaccines')->with('success', 'Vaccine added successfully.');
-    }
+    return redirect()->route('admin.vaccines')->with('success', 'Vaccine added successfully.');
+}
 
     public function editVaccine($id)
     {
@@ -310,26 +367,25 @@ class AdminController extends Controller
         return view('admin.vaccines.edit', compact('vaccine'));
     }
 
-    public function updateVaccine(Request $request, $id)
-    {
-        $vaccine = Vaccine::findOrFail($id);
-        
-        $request->validate([
-            'name' => 'required|string|max:255|unique:vaccines,name,' . $vaccine->id,
-            'manufacturer' => 'required|string|max:255',
-            'type' => 'nullable|string|max:100',
-            'description' => 'nullable|string',
-            'doses_required' => 'required|integer|min:1|max:3',
-            'total_doses' => 'required|integer|min:0',
-            'available_doses' => 'required|integer|min:0|lte:total_doses',
-            'status' => 'required|in:available,unavailable'
-        ]);
+public function updateVaccine(Request $request, $id)
+{
+    $vaccine = Vaccine::findOrFail($id);
+    
+    $request->validate([
+        'name' => 'required|string|max:255|unique:vaccines,name,' . $vaccine->id,
+        'manufacturer' => 'required|string|max:255',
+        'type' => 'nullable|string|max:100',
+        'description' => 'nullable|string',
+        'doses_required' => 'required|integer|min:1|max:3',
+        'total_doses' => 'required|integer|min:0',
+        'available_doses' => 'required|integer|min:0|lte:total_doses',
+        'status' => 'required|in:available,unavailable'
+    ]);
 
-        $vaccine->update($request->all());
+    $vaccine->update($request->all());
 
-        return redirect()->route('admin.vaccines')->with('success', 'Vaccine updated successfully.');
-    }
-
+    return redirect()->route('admin.vaccines')->with('success', 'Vaccine updated successfully.');
+}
     public function updateVaccineStatus(Request $request, $id)
     {
         $request->validate([

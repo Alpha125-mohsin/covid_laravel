@@ -20,10 +20,10 @@
                 </div>
                 <div class="card-body">
                     @if(session('success'))
-                        <div class="alert alert-success alert-dismissible fade show">
-                            {{ session('success') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        {{ session('success') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
                     @endif
 
                     <div class="table-responsive">
@@ -75,78 +75,105 @@
                                     </td>
                                     <td>
                                         @php
-                                            $statusClass = '';
-                                            $statusText = '';
-                                            switch($hospital->status) {
-                                                case 'pending':
-                                                    $statusClass = 'warning';
-                                                    $statusText = 'Pending';
-                                                    break;
-                                                case 'approved':
-                                                    $statusClass = 'success';
-                                                    $statusText = 'Approved';
-                                                    break;
-                                                case 'rejected':
-                                                    $statusClass = 'danger';
-                                                    $statusText = 'Rejected';
-                                                    break;
-                                                default:
-                                                    $statusClass = 'secondary';
-                                                    $statusText = ucfirst($hospital->status);
-                                            }
+                                        $statusClass = '';
+                                        $statusText = '';
+                                        switch($hospital->status) {
+                                        case 'pending':
+                                        $statusClass = 'warning';
+                                        $statusText = 'Pending';
+                                        break;
+                                        case 'approved':
+                                        $statusClass = 'success';
+                                        $statusText = 'Approved';
+                                        break;
+                                        case 'rejected':
+                                        $statusClass = 'danger';
+                                        $statusText = 'Rejected';
+                                        break;
+                                        default:
+                                        $statusClass = 'secondary';
+                                        $statusText = ucfirst($hospital->status);
+                                        }
                                         @endphp
                                         <span class="badge bg-{{ $statusClass }}">{{ $statusText }}</span>
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            <a href="{{ route('admin.hospitals.show', $hospital->id) }}" 
-                                               class="btn btn-info" title="View Details">
+                                            <a href="{{ route('admin.hospitals.show', $hospital->id) }}"
+                                                class="btn btn-info" title="View Details">
                                                 <i class="fas fa-eye"></i>
                                             </a>
-                                            <button type="button" class="btn btn-warning" title="Edit" data-bs-toggle="modal" 
-                                                    data-bs-target="#editModal{{ $hospital->id }}">
+                                            <button type="button" class="btn btn-warning" title="Edit" data-bs-toggle="modal"
+                                                data-bs-target="#editModal{{ $hospital->id }}">
                                                 <i class="fas fa-edit"></i>
                                             </button>
-                                            
+
                                             <!-- Status Update Form -->
-                                            <form action="{{ route('admin.hospitals.update-status', $hospital->id) }}" 
-                                                  method="POST" class="d-inline" 
-                                                  onsubmit="return confirm('Are you sure you want to change the status?')">
+                                            <form action="{{ route('admin.hospitals.update-status', $hospital->id) }}"
+                                                method="POST" class="d-inline"
+                                                onsubmit="return confirm('Are you sure you want to change the status?')">
                                                 @csrf
                                                 <input type="hidden" name="status" value="{{ $hospital->status == 'approved' ? 'rejected' : 'approved' }}">
-                                                <button type="submit" class="btn btn-{{ $hospital->status == 'approved' ? 'danger' : 'success' }}" 
-                                                        title="{{ $hospital->status == 'approved' ? 'Reject' : 'Approve' }}">
+                                                <button type="submit" class="btn btn-{{ $hospital->status == 'approved' ? 'danger' : 'success' }}"
+                                                    title="{{ $hospital->status == 'approved' ? 'Reject' : 'Approve' }}">
                                                     <i class="fas fa-{{ $hospital->status == 'approved' ? 'times' : 'check' }}"></i>
                                                 </button>
                                             </form>
                                         </div>
-                                        
+
+                                        <!-- Edit Modal -->
                                         <!-- Edit Modal -->
                                         <div class="modal fade" id="editModal{{ $hospital->id }}" tabindex="-1">
                                             <div class="modal-dialog">
                                                 <div class="modal-content">
-                                                    <form action="#" method="POST">
+                                                    <form action="{{ route('admin.hospitals.update', $hospital->id) }}" method="POST">
                                                         @csrf
                                                         @method('PUT')
                                                         <div class="modal-header">
-                                                            <h5 class="modal-title">Edit Hospital</h5>
+                                                            <h5 class="modal-title">Edit Hospital: {{ $hospital->hospital_name }}</h5>
                                                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                         </div>
                                                         <div class="modal-body">
                                                             <div class="mb-3">
-                                                                <label class="form-label">Hospital Name</label>
-                                                                <input type="text" class="form-control" name="hospital_name" 
-                                                                       value="{{ $hospital->hospital_name }}" required>
+                                                                <label class="form-label">Hospital Name *</label>
+                                                                <input type="text" class="form-control" name="hospital_name"
+                                                                    value="{{ $hospital->hospital_name }}" required>
                                                             </div>
                                                             <div class="mb-3">
-                                                                <label class="form-label">Contact Person</label>
-                                                                <input type="text" class="form-control" name="contact_person" 
-                                                                       value="{{ $hospital->contact_person }}" required>
+                                                                <label class="form-label">License Number *</label>
+                                                                <input type="text" class="form-control" name="license_number"
+                                                                    value="{{ $hospital->license_number }}" required>
                                                             </div>
                                                             <div class="mb-3">
-                                                                <label class="form-label">Contact Phone</label>
-                                                                <input type="tel" class="form-control" name="contact_phone" 
-                                                                       value="{{ $hospital->contact_phone }}" required>
+                                                                <label class="form-label">Contact Person *</label>
+                                                                <input type="text" class="form-control" name="contact_person"
+                                                                    value="{{ $hospital->contact_person }}" required>
+                                                            </div>
+                                                            <div class="mb-3">
+                                                                <label class="form-label">Contact Phone *</label>
+                                                                <input type="tel" class="form-control" name="contact_phone"
+                                                                    value="{{ $hospital->contact_phone }}" required>
+                                                            </div>
+                                                            <div class="mb-3">
+                                                                <label class="form-label">Address *</label>
+                                                                <textarea class="form-control" name="address" rows="2" required>{{ $hospital->address }}</textarea>
+                                                            </div>
+                                                            <div class="row">
+                                                                <div class="col-md-6 mb-3">
+                                                                    <label class="form-label">City *</label>
+                                                                    <input type="text" class="form-control" name="city"
+                                                                        value="{{ $hospital->city }}" required>
+                                                                </div>
+                                                                <div class="col-md-6 mb-3">
+                                                                    <label class="form-label">State *</label>
+                                                                    <input type="text" class="form-control" name="state"
+                                                                        value="{{ $hospital->state }}" required>
+                                                                </div>
+                                                            </div>
+                                                            <div class="mb-3">
+                                                                <label class="form-label">Pincode *</label>
+                                                                <input type="text" class="form-control" name="pincode"
+                                                                    value="{{ $hospital->pincode }}" required>
                                                             </div>
                                                         </div>
                                                         <div class="modal-footer">
@@ -173,7 +200,7 @@
                             </tbody>
                         </table>
                     </div>
-                    
+
                     <!-- Pagination -->
                     @if($hospitals->hasPages())
                     <div class="d-flex justify-content-between align-items-center mt-3">
@@ -238,13 +265,17 @@
         align-items: center;
         justify-content: center;
     }
+
     .avatar-title {
         font-size: 14px;
         font-weight: 600;
     }
-    .table td, .table th {
+
+    .table td,
+    .table th {
         vertical-align: middle;
     }
+
     .badge {
         font-size: 0.8em;
         padding: 0.4em 0.8em;

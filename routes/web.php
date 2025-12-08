@@ -9,7 +9,7 @@ use App\Http\Controllers\PatientController;
 // Public Routes
 Route::get('/', function () {
     return view('welcome');
-});
+})->name('home');
 
 // Auth Routes
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -20,44 +20,68 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Admin Routes
 Route::prefix('admin')->name('admin.')->group(function () {
+    // Dashboard
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     
-    // ✅ Patient Management - UPDATED with all CRUD routes
+    // Patient Management
     Route::get('/patients', [AdminController::class, 'patients'])->name('patients');
     Route::get('/patients/{id}', [AdminController::class, 'patientDetails'])->name('patients.show');
-    Route::get('/patients/{id}/edit', [AdminController::class, 'patientEdit'])->name('patients.edit'); // ✅ ADDED
-    Route::put('/patients/{id}', [AdminController::class, 'patientUpdate'])->name('patients.update'); // ✅ ADDED
-    Route::delete('/patients/{id}', [AdminController::class, 'patientDestroy'])->name('patients.destroy'); // ✅ ADDED
+    Route::get('/patients/{id}/edit', [AdminController::class, 'patientEdit'])->name('patients.edit');
+    Route::put('/patients/{id}', [AdminController::class, 'patientUpdate'])->name('patients.update');
+    Route::delete('/patients/{id}', [AdminController::class, 'patientDestroy'])->name('patients.destroy');
     Route::post('/patients/{id}/status', [AdminController::class, 'updatePatientStatus'])->name('patients.update-status');
     
     // Hospital Management
+
     Route::get('/hospitals', [AdminController::class, 'hospitals'])->name('hospitals');
     Route::get('/hospitals/{id}', [AdminController::class, 'hospitalDetails'])->name('hospitals.show');
+    Route::put('/hospitals/{id}', [AdminController::class, 'updateHospital'])->name('hospitals.update'); // ✅ ADD THIS
+    Route::post('/hospitals/{id}/approve', [AdminController::class, 'approveHospital'])->name('hospitals.approve');
+    Route::post('/hospitals/{id}/reject', [AdminController::class, 'rejectHospital'])->name('hospitals.reject');
     Route::post('/hospitals/{id}/status', [AdminController::class, 'updateHospitalStatus'])->name('hospitals.update-status');
-    
-    // Vaccine Management
+
+   // Vaccine Management - ✅ Corrected: Removed duplicate and fixed route names
     Route::get('/vaccines', [AdminController::class, 'vaccines'])->name('vaccines');
     Route::get('/vaccines/create', [AdminController::class, 'createVaccine'])->name('vaccines.create');
     Route::post('/vaccines', [AdminController::class, 'storeVaccine'])->name('vaccines.store');
+    Route::get('/vaccines/{id}/edit', [AdminController::class, 'editVaccine'])->name('vaccines.edit');
+    Route::put('/vaccines/{id}', [AdminController::class, 'updateVaccine'])->name('vaccines.update');
+    Route::delete('/vaccines/{id}', [AdminController::class, 'destroyVaccine'])->name('vaccines.destroy');
     Route::post('/vaccines/{id}/status', [AdminController::class, 'updateVaccineStatus'])->name('vaccines.update-status');
     
     // Reports
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports');
     Route::post('/reports/generate', [AdminController::class, 'generateReport'])->name('reports.generate');
+    Route::get('/reports/export', [AdminController::class, 'exportReport'])->name('reports.export');
     
-    // Bookings
+    // Bookings/Appointments
     Route::get('/bookings', [AdminController::class, 'bookings'])->name('bookings');
+    
+    
+    // Admin Profile
+    Route::get('/profile', [AdminController::class, 'profile'])->name('profile');
+    Route::post('/profile', [AdminController::class, 'updateProfile'])->name('profile.update');
 });
 
 // Hospital Routes
 Route::prefix('hospital')->name('hospital.')->group(function () {
+    // Dashboard
     Route::get('/dashboard', [HospitalController::class, 'dashboard'])->name('dashboard');
+    
+    // Hospital Profile
+    Route::get('/profile', [HospitalController::class, 'profile'])->name('profile');
+    Route::post('/profile', [HospitalController::class, 'updateProfile'])->name('profile.update');
     
     // Patient Management
     Route::get('/patients', [HospitalController::class, 'patients'])->name('patients');
+    Route::get('/patients/{id}', [HospitalController::class, 'patientDetails'])->name('patients.show');
     
     // Appointment Management
     Route::get('/appointments', [HospitalController::class, 'appointments'])->name('appointments');
+    Route::get('/appointments/{id}', [HospitalController::class, 'appointmentDetails'])->name('appointments.show');
+    Route::post('/appointments/{id}/approve', [HospitalController::class, 'approveAppointment'])->name('appointments.approve');
+    Route::post('/appointments/{id}/reject', [HospitalController::class, 'rejectAppointment'])->name('appointments.reject');
+    Route::post('/appointments/{id}/complete', [HospitalController::class, 'completeAppointment'])->name('appointments.complete');
     Route::post('/appointments/{id}/status', [HospitalController::class, 'updateAppointmentStatus'])->name('appointments.update-status');
     
     // Test Results
@@ -77,6 +101,7 @@ Route::prefix('hospital')->name('hospital.')->group(function () {
 
 // Patient Routes
 Route::prefix('patient')->name('patient.')->group(function () {
+    // Dashboard
     Route::get('/dashboard', [PatientController::class, 'dashboard'])->name('dashboard');
     
     // Hospital Search
@@ -88,16 +113,30 @@ Route::prefix('patient')->name('patient.')->group(function () {
     
     // Appointment Management
     Route::get('/appointments', [PatientController::class, 'appointments'])->name('appointments');
+    Route::get('/appointments/{id}', [PatientController::class, 'appointmentDetails'])->name('appointments.show');
     Route::post('/appointments/{id}/cancel', [PatientController::class, 'cancelAppointment'])->name('appointments.cancel');
     
     // Results
     Route::get('/test-results', [PatientController::class, 'testResults'])->name('test-results');
+    Route::get('/test-results/{id}', [PatientController::class, 'testResultDetails'])->name('test-results.show');
     Route::get('/vaccination-records', [PatientController::class, 'vaccinationRecords'])->name('vaccination-records');
+    Route::get('/vaccination-records/{id}', [PatientController::class, 'vaccinationRecordDetails'])->name('vaccination-records.show');
     
     // Profile
     Route::get('/profile', [PatientController::class, 'profile'])->name('profile');
     Route::post('/profile', [PatientController::class, 'updateProfile'])->name('profile.update');
+    Route::get('/profile/edit', [PatientController::class, 'editProfile'])->name('profile.edit');
     
     // Account Deletion
     Route::post('/account/delete', [PatientController::class, 'deleteAccount'])->name('account.delete');
+});
+
+// Common Routes (for all authenticated users)
+Route::middleware('auth')->group(function () {
+    // Change Password
+    Route::get('/change-password', [AuthController::class, 'showChangePasswordForm'])->name('password.change');
+    Route::post('/change-password', [AuthController::class, 'changePassword'])->name('password.update');
+    
+    // Notifications
+    Route::get('/notifications', [AuthController::class, 'notifications'])->name('notifications');
 });

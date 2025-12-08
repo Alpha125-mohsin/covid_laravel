@@ -12,21 +12,24 @@ class Vaccine extends Model
     protected $fillable = [
         'name',
         'manufacturer',
+        'type',
+        'description',
+        'doses_required',
         'total_doses',
         'available_doses',
         'status'
     ];
 
     // Relationships
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
     public function hospitals()
     {
         return $this->belongsToMany(Hospital::class, 'hospital_vaccine')
                     ->withPivot('quantity')
                     ->withTimestamps();
-    }
-
-    public function appointments()
-    {
-        return $this->hasMany(Appointment::class);
     }
 }
