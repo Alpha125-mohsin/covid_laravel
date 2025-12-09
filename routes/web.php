@@ -146,3 +146,29 @@ Route::get('/change-password', [AuthController::class, 'showChangePasswordForm']
 Route::post('/change-password', [AuthController::class, 'changePassword'])->name('password.update');
 
 Route::get('/notifications', [AuthController::class, 'notifications'])->name('notifications');
+// Patient routes
+Route::middleware(['auth', 'patient'])->prefix('patient')->name('patient.')->group(function () {
+    // Hospital search
+    Route::get('/hospitals/search', [HospitalController::class, 'search'])->name('hospitals.search');
+    Route::get('/hospitals/{hospital}', [HospitalController::class, 'show'])->name('hospitals.show');
+
+    // Appointments
+    Route::get('/appointments/create/{hospital}', [AppointmentController::class, 'create'])->name('appointments.create');
+    Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+    Route::get('/appointments', [AppointmentController::class, 'index'])->name('appointments');
+    Route::get('/appointments/{appointment}', [AppointmentController::class, 'show'])->name('appointments.show');
+    Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
+});
+
+// Hospital routes
+Route::get('/patient/hospitals/search', [PatientController::class, 'searchHospitals'])->name('patient.hospitals.search');
+Route::get('/patient/hospitals/{hospital}', [PatientController::class, 'hospitalDetails'])->name('patient.hospitals.show');
+
+// Appointment booking routes
+Route::get('/patient/appointments/create/{hospital}', [PatientController::class, 'showBookingForm'])->name('patient.appointments.create');
+Route::post('/patient/hospitals/{hospital}/book-appointment', [PatientController::class, 'bookAppointment'])->name('patient.hospitals.book-appointment');
+
+// Existing appointment routes (from your code)
+Route::get('/patient/appointments', [PatientController::class, 'appointments'])->name('patient.appointments');
+Route::get('/patient/appointments/{appointment}', [PatientController::class, 'appointmentDetails'])->name('patient.appointments.show');
+Route::post('/patient/appointments/{appointment}/cancel', [PatientController::class, 'cancelAppointment'])->name('patient.appointments.cancel');
