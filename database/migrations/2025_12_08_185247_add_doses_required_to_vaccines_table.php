@@ -6,19 +6,22 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    public function up()
-    {
-        Schema::table('vaccines', function (Blueprint $table) {
-            if (!Schema::hasColumn('vaccines', 'doses_required')) {
-                $table->integer('doses_required')->default(2)->after('available_doses');
-            }
-        });
-    }
+   public function up()
+{
+    Schema::table('vaccines', function (Blueprint $table) {
+        if (!Schema::hasColumn('vaccines', 'doses_required')) {
+            $table->integer('doses_required')->nullable();
+        }
+    });
+}
 
     public function down()
-    {
-        Schema::table('vaccines', function (Blueprint $table) {
+{
+    Schema::table('vaccines', function (Blueprint $table) {
+        if (Schema::hasColumn('vaccines', 'doses_required')) {
             $table->dropColumn('doses_required');
-        });
-    }
+        }
+    });
+}
+
 };
