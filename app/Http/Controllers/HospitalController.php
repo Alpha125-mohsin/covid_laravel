@@ -1,14 +1,12 @@
 <?php
-
 namespace App\Http\Controllers;
-
+use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Hospital;
 use App\Models\Vaccine;
 use App\Models\Appointment;
 use App\Models\TestResult;
 use App\Models\VaccinationRecord;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB; // Add this import
 
@@ -17,7 +15,7 @@ class HospitalController extends Controller
     public function dashboard()
     {
         $hospital = Auth::user()->hospital;
-        
+
         // FIXED: Use correct table reference for sum
         $availableVaccines = DB::table('hospital_vaccine')
             ->where('hospital_id', $hospital->id)
@@ -44,24 +42,55 @@ class HospitalController extends Controller
     }
 
     // Patient Management
-    public function patients()
-    {
-        $hospital = Auth::user()->hospital;
-        
-        $patients = User::where('role', 'patient')
-            ->whereHas('appointments', function($query) use ($hospital) {
-                $query->where('hospital_id', $hospital->id);
-            })
-            ->paginate(10);
-
-        return view('hospital.patients.index', compact('patients'));
+    public function patients(Request $request)
+{
+    $hospital = Auth::user()->hospital;
+    
+    if (!$hospital) {
+        return redirect()->route('hospital.dashboard')->withErrors(['error' => 'Hospital not found.']);
     }
+    
+    // Build the query
+    $query = User::where('role', 'patient')
+        ->whereHas('appointments', function($query) use ($hospital) {
+            $query->where('hospital_id', $hospital->id)
+                  ->where('type', 'test')  // Only test appointments
+                  ->where('status', 'approved');  // Only approved
+        });
+    
+    // Add search functionality
+    if ($request->has('search') && $request->search != '') {
+        $search = $request->search;
+        $query->where(function($q) use ($search) {
+            $q->where('name', 'like', '%' . $search . '%')
+              ->orWhere('email', 'like', '%' . $search . '%')
+              ->orWhere('phone', 'like', '%' . $search . '%');
+        });
+    }
+    
+    // Get the patients with their appointment counts
+    $patients = $query->withCount(['appointments' => function($query) use ($hospital) {
+            $query->where('hospital_id', $hospital->id)
+                  ->where('type', 'test')  // Only test appointments
+                  ->where('status', 'approved');  // Only approved
+        }])
+        ->with(['appointments' => function($query) use ($hospital) {
+            $query->where('hospital_id', $hospital->id)
+                  ->where('type', 'test')  // Only test appointments
+                  ->where('status', 'approved')  // Only approved
+                  ->orderBy('appointment_date', 'desc')
+                  ->limit(5);
+        }])
+        ->paginate(10);
+
+    return view('hospital.patients.index', compact('patients'));
+}
 
     // Appointment Management
     public function appointments()
     {
         $hospital = Auth::user()->hospital;
-        
+
         $appointments = Appointment::with(['patient', 'vaccine'])
             ->where('hospital_id', $hospital->id)
             ->orderBy('appointment_date', 'desc')
@@ -74,13 +103,13 @@ class HospitalController extends Controller
     {
         $appointment = Appointment::findOrFail($id);
         $appointment->status = $request->status;
-        
+
         if ($request->status === 'approved' && $appointment->type === 'vaccination') {
             $vaccine = $appointment->vaccine;
             if ($vaccine && $vaccine->available_doses > 0) {
                 $vaccine->available_doses -= 1;
                 $vaccine->save();
-                
+
                 // Also update pivot table quantity
                 DB::table('hospital_vaccine')
                     ->where('hospital_id', $appointment->hospital_id)
@@ -88,21 +117,38 @@ class HospitalController extends Controller
                     ->decrement('quantity', 1);
             }
         }
-        
+
         $appointment->save();
 
         return redirect()->back()->with('success', 'Appointment status updated successfully.');
     }
 
     // Test Results
-    public function testResults()
+    // In HospitalController.php, update the testResults method:
+    public function testResults(Request $request)
     {
         $hospital = Auth::user()->hospital;
-        
-        $appointments = Appointment::with(['patient', 'testResult'])
+
+        $query = Appointment::with(['patient', 'testResult'])
             ->where('hospital_id', $hospital->id)
             ->where('type', 'test')
-            ->where('status', 'approved')
+            ->where('status', 'approved');
+
+        // Add search functionality
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                    ->orWhere('email', 'like', '%' . $search . '%');
+            });
+        }
+
+        // Add date filter
+        if ($request->has('date') && $request->date != '') {
+            $query->whereDate('appointment_date', $request->date);
+        }
+
+        $appointments = $query->orderBy('appointment_date', 'desc')
             ->paginate(10);
 
         return view('hospital.test-results.index', compact('appointments'));
@@ -139,19 +185,50 @@ class HospitalController extends Controller
     }
 
     // Vaccination Management
-    public function vaccinations()
+    // public function vaccinations()
+    // {
+    //     $hospital = Auth::user()->hospital;
+
+    //     $appointments = Appointment::with(['patient', 'vaccine', 'vaccinationRecord'])
+    //         ->where('hospital_id', $hospital->id)
+    //         ->where('type', 'vaccination')
+    //         ->where('status', 'approved')
+    //         ->paginate(10);
+
+    //     return view('hospital.vaccinations.index', compact('appointments'));
+    // }
+    // In HospitalController.php, update the vaccinations method:
+    public function vaccinations(Request $request)
     {
         $hospital = Auth::user()->hospital;
-        
-        $appointments = Appointment::with(['patient', 'vaccine', 'vaccinationRecord'])
+
+        $query = Appointment::with(['patient', 'vaccine', 'vaccinationRecord'])
             ->where('hospital_id', $hospital->id)
             ->where('type', 'vaccination')
-            ->where('status', 'approved')
+            ->where('status', 'approved');
+
+        // Add search functionality
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                    ->orWhere('email', 'like', '%' . $search . '%');
+            });
+        }
+
+        // Add vaccine filter
+        if ($request->has('vaccine_id') && $request->vaccine_id != '') {
+            $query->where('vaccine_id', $request->vaccine_id);
+        }
+
+        $appointments = $query->orderBy('appointment_date', 'desc')
             ->paginate(10);
 
-        return view('hospital.vaccinations.index', compact('appointments'));
-    }
+        // Get vaccines for filter (optional)
+        $vaccines = Vaccine::where('status', 'available')->get();
 
+        return view('hospital.vaccinations.index', compact('appointments', 'vaccines'));
+    }
     public function createVaccinationRecord($appointmentId)
     {
         $appointment = Appointment::with(['patient', 'vaccine'])->findOrFail($appointmentId);
@@ -189,7 +266,7 @@ class HospitalController extends Controller
     {
         $hospital = Auth::user()->hospital;
         $vaccines = Vaccine::where('status', 'available')->get();
-        
+
         // Get hospital vaccines with pivot quantity
         $hospitalVaccines = $hospital->vaccines()
             ->withPivot('quantity')
@@ -208,7 +285,7 @@ class HospitalController extends Controller
         ]);
 
         $hospital = Auth::user()->hospital;
-        
+
         // Prepare sync data
         $syncData = [];
         foreach ($request->vaccines as $vaccineData) {
@@ -216,7 +293,7 @@ class HospitalController extends Controller
                 $syncData[$vaccineData['vaccine_id']] = ['quantity' => $vaccineData['quantity']];
             }
         }
-        
+
         // Sync the data (this will update existing and add new)
         $hospital->vaccines()->sync($syncData);
 
@@ -232,7 +309,7 @@ class HospitalController extends Controller
         ]);
 
         $hospital = Auth::user()->hospital;
-        
+
         // Update or attach the vaccine with quantity
         $hospital->vaccines()->syncWithoutDetaching([
             $request->vaccine_id => ['quantity' => $request->quantity]
@@ -240,16 +317,16 @@ class HospitalController extends Controller
 
         return redirect()->back()->with('success', 'Vaccine quantity updated successfully.');
     }
-    
+
     // NEW METHOD: Get vaccine details for hospital
     public function getVaccineDetails()
     {
         $hospital = Auth::user()->hospital;
-        
+
         $vaccines = $hospital->vaccines()
             ->withPivot('quantity')
             ->get();
-            
+
         return response()->json([
             'success' => true,
             'vaccines' => $vaccines,

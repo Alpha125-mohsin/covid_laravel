@@ -19,12 +19,16 @@
     </a>
 </li>
 <li class="nav-item">
-    <a class="nav-link {{ Request::is('hospital/vaccinations*') ? 'active' : '' }}" href="{{ route('hospital.vaccinations') }}">
+    <!-- <a class="nav-link {{ Request::is('hospital/vaccinations*') ? 'active' : '' }}" href="{{ route('hospital.vaccinations') }}">
+        <i class="fas fa-syringe"></i> Vaccinations
+    </a> -->
+    <a href="{{ route('hospital.vaccinations') }}"
+        class="nav-link {{ request()->routeIs('hospital.vaccinations*') ? 'active' : '' }}">
         <i class="fas fa-syringe"></i> Vaccinations
     </a>
 </li>
-<li class="nav-item">
+<!-- <li class="nav-item">
     <a class="nav-link {{ Request::is('hospital/vaccines*') ? 'active' : '' }}" href="{{ route('hospital.vaccines') }}">
         <i class="fas fa-vial"></i> Vaccine Inventory
     </a>
-</li>
+</li> -->
