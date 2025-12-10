@@ -1,4 +1,4 @@
-    <?php
+<?php
 
 namespace App\Http\Controllers;
 
@@ -7,6 +7,7 @@ use App\Models\Hospital;
 use App\Models\Vaccine;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class AppointmentController extends Controller
 {
@@ -24,17 +25,25 @@ class AppointmentController extends Controller
 
     public function store(Request $request)
     {
+        // Log the request for debugging
+        Log::info('Appointment booking request:', $request->all());
+        
         $validated = $request->validate([
             'hospital_id' => 'required|exists:hospitals,id',
             'vaccine_id' => 'nullable|exists:vaccines,id',
-            'appointment_type' => 'required|in:test,vaccination',
+            'type' => 'required|in:test,vaccination',
             'appointment_date' => 'required|date|after:today',
             'appointment_time' => 'required|date_format:H:i',
             'reason' => 'nullable|string|max:500',
+            'terms' => 'required|accepted',
         ]);
 
         // Check if user is patient
-        if (!Auth::user()->isPatient()) {
+        if (Auth::user()->role !== 'patient') {
+            Log::warning('Non-patient trying to book appointment', [
+                'user_id' => Auth::id(), 
+                'role' => Auth::user()->role
+            ]);
             return redirect()->back()->with('error', 'Only patients can book appointments.');
         }
 
@@ -45,14 +54,22 @@ class AppointmentController extends Controller
         }
 
         // For vaccination appointments, check vaccine availability
-        if ($validated['appointment_type'] === 'vaccination' && isset($validated['vaccine_id'])) {
+        if ($validated['type'] === 'vaccination') {
+            if (empty($validated['vaccine_id'])) {
+                return redirect()->back()->with('error', 'Please select a vaccine for vaccination appointment.');
+            }
+            
             $vaccine = Vaccine::findOrFail($validated['vaccine_id']);
             
             // Check if hospital has this vaccine
             $hospitalVaccine = $hospital->vaccines()->where('vaccine_id', $vaccine->id)->first();
             
-            if (!$hospitalVaccine || $hospitalVaccine->pivot->available_quantity <= 0) {
+            if (!$hospitalVaccine) {
                 return redirect()->back()->with('error', 'Selected vaccine is not available at this hospital.');
+            }
+            
+            if ($hospitalVaccine->pivot->available_quantity <= 0) {
+                return redirect()->back()->with('error', 'Selected vaccine is out of stock at this hospital.');
             }
         }
 
@@ -71,88 +88,148 @@ class AppointmentController extends Controller
             $appointment = Appointment::create([
                 'patient_id' => Auth::id(),
                 'hospital_id' => $validated['hospital_id'],
-                'vaccine_id' => $validated['appointment_type'] === 'vaccination' ? $validated['vaccine_id'] : null,
-                'appointment_type' => $validated['appointment_type'],
+                'vaccine_id' => $validated['type'] === 'vaccination' ? $validated['vaccine_id'] : null,
+                'type' => $validated['type'],
                 'appointment_date' => $validated['appointment_date'],
                 'appointment_time' => $validated['appointment_time'],
                 'reason' => $validated['reason'] ?? null,
                 'status' => 'pending',
             ]);
 
+            Log::info('Appointment created successfully', [
+                'appointment_id' => $appointment->id,
+                'user_id' => Auth::id()
+            ]);
+
+            // Decrease vaccine quantity if vaccination
+            if ($validated['type'] === 'vaccination' && isset($validated['vaccine_id'])) {
+                $hospital->vaccines()->updateExistingPivot($validated['vaccine_id'], [
+                    'available_quantity' => $hospitalVaccine->pivot->available_quantity - 1
+                ]);
+            }
+
             return redirect()->route('patient.appointments.show', $appointment)
                 ->with('success', 'Appointment booked successfully! It will be approved by the hospital.');
                 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to book appointment. Please try again.');
+            Log::error('Failed to create appointment', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'user_id' => Auth::id()
+            ]);
+            
+            return redirect()->back()
+                ->with('error', 'Failed to book appointment. Please try again.')
+                ->withInput();
         }
     }
 
     public function show(Appointment $appointment)
     {
-        // Check authorization
         $user = Auth::user();
         
-        if ($user->isPatient() && $appointment->patient_id !== $user->id) {
+        // Check authorization based on user role
+        if ($user->role === 'patient' && $appointment->patient_id !== $user->id) {
             abort(403, 'Unauthorized access.');
         }
         
-        if ($user->isHospital() && $appointment->hospital_id !== $user->hospital->id) {
-            abort(403, 'Unauthorized access.');
+        if ($user->role === 'hospital') {
+            $hospital = $user->hospital;
+            if (!$hospital || $appointment->hospital_id !== $hospital->id) {
+                abort(403, 'Unauthorized access.');
+            }
         }
+        
+        // For admin, allow access to all appointments
 
         return view('appointments.show', compact('appointment'));
     }
 
     public function cancel(Request $request, Appointment $appointment)
     {
+        $user = Auth::user();
+        
         // Check authorization
-        if (Auth::id() !== $appointment->patient_id && !Auth::user()->isAdmin()) {
+        if ($user->role !== 'admin' && $appointment->patient_id !== $user->id) {
             abort(403, 'Unauthorized action.');
         }
 
         // Check if appointment can be cancelled
-        if (!$appointment->canBeCancelled()) {
+        if ($appointment->status === 'completed' || $appointment->status === 'cancelled') {
             return redirect()->back()->with('error', 'This appointment cannot be cancelled.');
         }
 
-        $appointment->update([
-            'status' => 'cancelled',
-            'notes' => $request->input('reason') ?? 'Cancelled by user'
-        ]);
+        try {
+            $appointment->update([
+                'status' => 'cancelled',
+                'reason' => $request->input('reason') ?? 'Cancelled by user'
+            ]);
 
-        // If it was a vaccination appointment, restore vaccine quantity
-        if ($appointment->appointment_type === 'vaccination' && $appointment->vaccine_id) {
-            $hospital = $appointment->hospital;
-            $vaccine = $appointment->vaccine;
+            // If it was a vaccination appointment, restore vaccine quantity
+            if ($appointment->type === 'vaccination' && $appointment->vaccine_id) {
+                $hospital = $appointment->hospital;
+                $vaccinePivot = $hospital->vaccines()
+                    ->where('vaccine_id', $appointment->vaccine_id)
+                    ->first();
+                
+                if ($vaccinePivot) {
+                    $hospital->vaccines()->updateExistingPivot($appointment->vaccine_id, [
+                        'available_quantity' => $vaccinePivot->pivot->available_quantity + 1
+                    ]);
+                }
+            }
+
+            return redirect()->back()->with('success', 'Appointment cancelled successfully.');
             
-            $pivot = $hospital->vaccines()->where('vaccine_id', $vaccine->id)->first()->pivot;
-            $pivot->available_quantity += 1;
-            $pivot->save();
+        } catch (\Exception $e) {
+            Log::error('Failed to cancel appointment', [
+                'appointment_id' => $appointment->id,
+                'error' => $e->getMessage()
+            ]);
+            
+            return redirect()->back()->with('error', 'Failed to cancel appointment.');
         }
-
-        return redirect()->back()->with('success', 'Appointment cancelled successfully.');
     }
 
     public function approve(Request $request, Appointment $appointment)
     {
-        // Only hospital can approve their own appointments
-        $hospital = Auth::user()->hospital;
+        $user = Auth::user();
+        
+        // Check if user is hospital
+        if ($user->role !== 'hospital') {
+            abort(403, 'Unauthorized action.');
+        }
+        
+        // Get hospital associated with user
+        $hospital = $user->hospital;
         
         if (!$hospital || $appointment->hospital_id !== $hospital->id) {
             abort(403, 'Unauthorized action.');
         }
 
+        // Check if appointment is already approved
+        if ($appointment->status === 'approved') {
+            return redirect()->back()->with('error', 'Appointment is already approved.');
+        }
+
         // For vaccination appointments, check and reserve vaccine
-        if ($appointment->appointment_type === 'vaccination' && $appointment->vaccine_id) {
-            $vaccinePivot = $hospital->vaccines()->where('vaccine_id', $appointment->vaccine_id)->first();
+        if ($appointment->type === 'vaccination' && $appointment->vaccine_id) {
+            $vaccinePivot = $hospital->vaccines()
+                ->where('vaccine_id', $appointment->vaccine_id)
+                ->first();
             
-            if (!$vaccinePivot || $vaccinePivot->pivot->available_quantity <= 0) {
-                return redirect()->back()->with('error', 'Vaccine not available. Cannot approve appointment.');
+            if (!$vaccinePivot) {
+                return redirect()->back()->with('error', 'Vaccine not available in hospital inventory.');
+            }
+            
+            if ($vaccinePivot->pivot->available_quantity <= 0) {
+                return redirect()->back()->with('error', 'Vaccine out of stock. Cannot approve appointment.');
             }
 
             // Reserve vaccine
-            $vaccinePivot->pivot->available_quantity -= 1;
-            $vaccinePivot->pivot->save();
+            $hospital->vaccines()->updateExistingPivot($appointment->vaccine_id, [
+                'available_quantity' => $vaccinePivot->pivot->available_quantity - 1
+            ]);
         }
 
         $appointment->update([
@@ -165,11 +242,40 @@ class AppointmentController extends Controller
 
     public function reject(Request $request, Appointment $appointment)
     {
-        // Only hospital can reject their own appointments
-        $hospital = Auth::user()->hospital;
+        $user = Auth::user();
+        
+        // Check if user is hospital
+        if ($user->role !== 'hospital') {
+            abort(403, 'Unauthorized action.');
+        }
+        
+        // Get hospital associated with user
+        $hospital = $user->hospital;
         
         if (!$hospital || $appointment->hospital_id !== $hospital->id) {
             abort(403, 'Unauthorized action.');
+        }
+
+        // Check if appointment is already rejected or completed
+        if ($appointment->status === 'rejected') {
+            return redirect()->back()->with('error', 'Appointment is already rejected.');
+        }
+        
+        if ($appointment->status === 'completed') {
+            return redirect()->back()->with('error', 'Cannot reject a completed appointment.');
+        }
+
+        // If it was a vaccination appointment, restore vaccine quantity (if it was reserved)
+        if ($appointment->type === 'vaccination' && $appointment->vaccine_id && $appointment->status === 'approved') {
+            $vaccinePivot = $hospital->vaccines()
+                ->where('vaccine_id', $appointment->vaccine_id)
+                ->first();
+            
+            if ($vaccinePivot) {
+                $hospital->vaccines()->updateExistingPivot($appointment->vaccine_id, [
+                    'available_quantity' => $vaccinePivot->pivot->available_quantity + 1
+                ]);
+            }
         }
 
         $appointment->update([
@@ -178,5 +284,37 @@ class AppointmentController extends Controller
         ]);
 
         return redirect()->back()->with('success', 'Appointment rejected successfully.');
+    }
+    
+    /**
+     * Complete appointment (for hospital)
+     */
+    public function complete(Request $request, Appointment $appointment)
+    {
+        $user = Auth::user();
+        
+        // Check if user is hospital
+        if ($user->role !== 'hospital') {
+            abort(403, 'Unauthorized action.');
+        }
+        
+        // Get hospital associated with user
+        $hospital = $user->hospital;
+        
+        if (!$hospital || $appointment->hospital_id !== $hospital->id) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        // Check if appointment is approved
+        if ($appointment->status !== 'approved') {
+            return redirect()->back()->with('error', 'Only approved appointments can be marked as completed.');
+        }
+
+        $appointment->update([
+            'status' => 'completed',
+            'notes' => $request->input('notes') ?? 'Completed by hospital'
+        ]);
+
+        return redirect()->back()->with('success', 'Appointment marked as completed.');
     }
 }

@@ -96,23 +96,27 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
 
 // ================= HOSPITAL ROUTES =================
 Route::prefix('hospital')->name('hospital.')->middleware(['auth', 'hospital'])->group(function () {
-    // Dashboard
+    // Dashboard - FIXED ROUTE
     Route::get('/dashboard', [HospitalController::class, 'dashboard'])->name('dashboard');
 
     // Profile Management
     Route::get('/profile', [HospitalController::class, 'profile'])->name('profile');
     Route::put('/profile', [HospitalController::class, 'updateProfile'])->name('profile.update');
 
-    // Patient Management
+    // Patient Management - FIXED ROUTES
     Route::get('/patients', [HospitalController::class, 'patients'])->name('patients');
     Route::get('/patients/{patient}', [HospitalController::class, 'patientDetails'])->name('patients.show');
+    Route::get('/patients/details/{id}', [HospitalController::class, 'patientDetailsById'])->name('patients.show.id');
 
-    // Appointment Management
+    // Appointment Management - FIXED ROUTES
     Route::get('/appointments', [HospitalController::class, 'appointments'])->name('appointments');
     Route::get('/appointments/pending', [HospitalController::class, 'pendingAppointments'])->name('appointments.pending');
     Route::get('/appointments/approved', [HospitalController::class, 'approvedAppointments'])->name('appointments.approved');
     Route::get('/appointments/today', [HospitalController::class, 'todayAppointments'])->name('appointments.today');
     Route::get('/appointments/{appointment}', [HospitalController::class, 'appointmentDetails'])->name('appointments.show');
+    Route::get('/appointments/details/{id}', [HospitalController::class, 'appointmentDetailsById'])->name('appointments.show.id');
+    
+    // Appointment Actions
     Route::post('/appointments/{appointment}/approve', [HospitalController::class, 'approveAppointment'])->name('appointments.approve');
     Route::post('/appointments/{appointment}/reject', [HospitalController::class, 'rejectAppointment'])->name('appointments.reject');
     Route::post('/appointments/{appointment}/complete', [HospitalController::class, 'completeAppointment'])->name('appointments.complete');
@@ -143,7 +147,6 @@ Route::prefix('hospital')->name('hospital.')->middleware(['auth', 'hospital'])->
     Route::get('/reports/appointments', [HospitalController::class, 'appointmentReport'])->name('reports.appointments');
     Route::get('/reports/vaccinations', [HospitalController::class, 'vaccinationReport'])->name('reports.vaccinations');
 });
-
 // ================= PATIENT ROUTES =================
 Route::prefix('patient')->name('patient.')->middleware(['auth', 'patient'])->group(function () {
     // Dashboard

@@ -10,11 +10,6 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'name',
         'email',
@@ -27,50 +22,105 @@ class User extends Authenticatable
         'pincode',
         'dob',
         'gender',
-        'status'
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'dob' => 'date',
     ];
 
+    // ============ HELPER METHODS ============
+    
     /**
-     * Relationships
+     * Check if user is a patient
      */
+    public function isPatient(): bool
+    {
+        return $this->role === 'patient';
+    }
+    
+    /**
+     * Check if user is a hospital
+     */
+    public function isHospital(): bool
+    {
+        return $this->role === 'hospital';
+    }
+    
+    /**
+     * Check if user is an admin
+     */
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+    
+    /**
+     * Check if user can book appointments
+     */
+    public function canBookAppointment(): bool
+    {
+        return $this->isPatient();
+    }
+    
+    /**
+     * Check if user can manage appointments
+     */
+    public function canManageAppointments(): bool
+    {
+        return $this->isAdmin() || $this->isHospital();
+    }
+    
+    /**
+     * Get user's readable role name
+     */
+    public function getRoleNameAttribute(): string
+    {
+        return match($this->role) {
+            'patient' => 'Patient',
+            'hospital' => 'Hospital Staff',
+            'admin' => 'Administrator',
+            default => ucfirst($this->role),
+        };
+    }
 
-    // Appointments as patient
+    // ============ RELATIONSHIPS ============
+    
+    /**
+     * Get all appointments as patient
+     */
     public function appointments()
     {
         return $this->hasMany(Appointment::class, 'patient_id');
     }
-
-    // Test results as patient
+    
+    /**
+     * Get hospital (for hospital users)
+     */
+    public function hospital()
+    {
+        return $this->hasOne(Hospital::class);
+    }
+    
+    /**
+     * Get test results (for patients)
+     */
     public function testResults()
     {
         return $this->hasMany(TestResult::class, 'patient_id');
     }
-
-    // Vaccination records through appointments
+    
+    /**
+     * Get vaccination records through appointments (for patients)
+     */
     public function vaccinationRecords()
     {
         return $this->hasManyThrough(
-            VaccinationRecord::class,
+            VaccinationRecord::class, 
             Appointment::class,
             'patient_id', // Foreign key on appointments table
             'appointment_id', // Foreign key on vaccination_records table
@@ -78,169 +128,125 @@ class User extends Authenticatable
             'id' // Local key on appointments table
         );
     }
-
-    // Hospital relationship (if user is a hospital)
-    public function hospital()
-    {
-        return $this->hasOne(Hospital::class);
-    }
-
+    
     /**
-     * Scope methods
+     * Get only test appointments
      */
-
-    // Scope for patients
-    public function scopePatients($query)
+    public function testAppointments()
     {
-        return $query->where('role', 'patient');
+        return $this->appointments()->where('type', 'test');
     }
-
-    // Scope for hospitals
-    public function scopeHospitals($query)
-    {
-        return $query->where('role', 'hospital');
-    }
-
-    // Scope for admins
-    public function scopeAdmins($query)
-    {
-        return $query->where('role', 'admin');
-    }
-
-    // Scope for active users
-    public function scopeActive($query)
-    {
-        return $query->where('status', 'active');
-    }
-
+    
     /**
-     * Helper methods
+     * Get only vaccination appointments
      */
-
-    public function isAdmin()
+    public function vaccinationAppointments()
     {
-        return $this->role === 'admin';
+        return $this->appointments()->where('type', 'vaccination');
     }
-
-    public function isHospital()
-    {
-        return $this->role === 'hospital';
-    }
-
-    public function isPatient()
-    {
-        return $this->role === 'patient';
-    }
-
-    public function isActive()
-    {
-        return $this->status === 'active';
-    }
-
-    public function getAgeAttribute()
-    {
-        return $this->dob ? $this->dob->age : null;
-    }
-
-    public function getFullAddressAttribute()
-    {
-        $parts = array_filter([
-            $this->address,
-            $this->city,
-            $this->state,
-            $this->pincode
-        ]);
-
-        return implode(', ', $parts);
-    }
-
-    /**
-     * Get upcoming appointments
-     */
-    public function upcomingAppointments()
-    {
-        return $this->appointments()
-            ->where('status', 'approved')
-            ->whereDate('appointment_date', '>=', now())
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time');
-    }
-
+    
     /**
      * Get pending appointments
      */
     public function pendingAppointments()
     {
-        return $this->appointments()
-            ->where('status', 'pending')
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time');
+        return $this->appointments()->where('status', 'pending');
     }
-
+    
+    /**
+     * Get approved appointments
+     */
+    public function approvedAppointments()
+    {
+        return $this->appointments()->where('status', 'approved');
+    }
+    
     /**
      * Get completed appointments
      */
     public function completedAppointments()
     {
+        return $this->appointments()->where('status', 'completed');
+    }
+
+    // ============ SCOPES ============
+    
+    public function scopePatients($query)
+    {
+        return $query->where('role', 'patient');
+    }
+    
+    public function scopeHospitals($query)
+    {
+        return $query->where('role', 'hospital');
+    }
+    
+    public function scopeAdmins($query)
+    {
+        return $query->where('role', 'admin');
+    }
+    
+    // ============ ACCESSORS ============
+    
+    /**
+     * Get user's age
+     */
+    public function getAgeAttribute()
+    {
+        if (!$this->dob) {
+            return null;
+        }
+        
+        return \Carbon\Carbon::parse($this->dob)->age;
+    }
+    
+    /**
+     * Get full address
+     */
+    public function getFullAddressAttribute()
+    {
+        $parts = [];
+        
+        if ($this->address) $parts[] = $this->address;
+        if ($this->city) $parts[] = $this->city;
+        if ($this->state) $parts[] = $this->state;
+        if ($this->pincode) $parts[] = $this->pincode;
+        
+        return implode(', ', $parts);
+    }
+    
+    /**
+     * Get upcoming appointments
+     */
+    public function getUpcomingAppointmentsAttribute()
+    {
         return $this->appointments()
-            ->where('status', 'completed')
-            ->orderBy('appointment_date', 'desc');
+            ->where('status', 'approved')
+            ->whereDate('appointment_date', '>=', today())
+            ->orderBy('appointment_date')
+            ->orderBy('appointment_time')
+            ->get();
     }
-
+    
     /**
-     * Check if user has recent test
+     * Get recent test results
      */
-    public function hasRecentTest()
+    public function getRecentTestResultsAttribute()
     {
         return $this->testResults()
-            ->whereDate('test_date', '>=', now()->subDays(14))
-            ->exists();
+            ->orderBy('test_date', 'desc')
+            ->limit(5)
+            ->get();
     }
-
+    
     /**
-     * Get vaccination status
+     * Get recent vaccination records
      */
-    public function vaccinationStatus()
+    public function getRecentVaccinationRecordsAttribute()
     {
-        $vaccinationAppointments = $this->appointments()
-            ->where('appointment_type', 'vaccination')
-            ->where('status', 'completed')
-            ->count();
-
-        if ($vaccinationAppointments >= 2) {
-            return 'Fully Vaccinated';
-        } elseif ($vaccinationAppointments == 1) {
-            return 'Partially Vaccinated';
-        } else {
-            return 'Not Vaccinated';
-        }
-    }
-
-    /**
-     * Get latest test result
-     */
-    public function latestTestResult()
-    {
-        return $this->testResults()
-            ->latest('test_date')
-            ->first();
-    }
-
-    /**
-     * Check if user can book appointment
-     */
-    public function canBookAppointment()
-    {
-        // Check if user is active and patient
-        if (!$this->isActive() || !$this->isPatient()) {
-            return false;
-        }
-
-        // Check if user has too many pending appointments
-        $pendingCount = $this->appointments()
-            ->where('status', 'pending')
-            ->count();
-
-        return $pendingCount < 3; // Max 3 pending appointments
+        return $this->vaccinationRecords()
+            ->orderBy('vaccination_date', 'desc')
+            ->limit(5)
+            ->get();
     }
 }

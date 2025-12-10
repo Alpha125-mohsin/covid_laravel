@@ -1,127 +1,164 @@
 @extends('layouts.app')
 
+@section('title', 'Hospital Dashboard')
+@section('page-title', 'Hospital Dashboard - ' . $hospital->hospital_name)
+
 @section('content')
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>Hospital Dashboard</h2>
-                <div class="text-muted">
-                    Welcome, {{ Auth::user()->name }}
-                </div>
-            </div>
-
-            <!-- Stats Cards -->
-            <div class="row mb-4">
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card border-left-primary shadow h-100 py-2">
-                        <div class="card-body">
-                            <div class="row no-gutters align-items-center">
-                                <div class="col mr-2">
-                                    <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                        Total Appointments</div>
-                                    <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['total_appointments'] }}</div>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-calendar fa-2x text-gray-300"></i>
-                                </div>
-                            </div>
-                        </div>
+<div class="row">
+    <!-- Hospital Info -->
+    <div class="col-12 mb-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <h4>{{ $hospital->hospital_name }}</h4>
+                        <p class="mb-1"><i class="fas fa-map-marker-alt"></i> {{ $hospital->address }}, {{ $hospital->city }}, {{ $hospital->state }}</p>
+                        <p class="mb-0"><i class="fas fa-phone"></i> {{ $hospital->contact_phone }}</p>
                     </div>
-                </div>
-
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card border-left-success shadow h-100 py-2">
-                        <div class="card-body">
-                            <div class="row no-gutters align-items-center">
-                                <div class="col mr-2">
-                                    <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                        Today's Appointments</div>
-                                    <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['today_appointments'] }}</div>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-calendar-day fa-2x text-gray-300"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card border-left-warning shadow h-100 py-2">
-                        <div class="card-body">
-                            <div class="row no-gutters align-items-center">
-                                <div class="col mr-2">
-                                    <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                        Pending Requests</div>
-                                    <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['pending_requests'] }}</div>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-clock fa-2x text-gray-300"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card border-left-info shadow h-100 py-2">
-                        <div class="card-body">
-                            <div class="row no-gutters align-items-center">
-                                <div class="col mr-2">
-                                    <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                        Available Vaccines</div>
-                                    <div class="h5 mb-0 font-weight-bold text-gray-800">{{ $stats['available_vaccines'] }}</div>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-syringe fa-2x text-gray-300"></i>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="col-md-4 text-end">
+                        <span class="badge bg-{{ $hospital->status == 'approved' ? 'success' : ($hospital->status == 'pending' ? 'warning' : 'danger') }}">
+                            {{ ucfirst($hospital->status) }}
+                        </span>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- Recent Appointments -->
-            <div class="card shadow mb-4">
-                <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">Recent Appointments</h6>
-                    <a href="{{ route('hospital.appointments') }}" class="btn btn-sm btn-primary">View All</a>
+    <!-- Stats Cards -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stat-card-1">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <h5 class="card-title">Total Appointments</h5>
+                        <h2 class="mb-0">{{ $stats['total_appointments'] ?? 0 }}</h2>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-calendar-check fa-3x"></i>
+                    </div>
                 </div>
-                <div class="card-body">
+            </div>
+            <a href="{{ route('hospital.appointments') }}" class="card-footer text-white text-center py-2">
+                View All <i class="fas fa-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stat-card-2">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <h5 class="card-title">Pending Requests</h5>
+                        <h2 class="mb-0">{{ $stats['pending_appointments'] ?? 0 }}</h2>
+                        <small>Awaiting approval</small>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-clock fa-3x"></i>
+                    </div>
+                </div>
+            </div>
+            <a href="{{ route('hospital.appointments') }}?status=pending" class="card-footer text-white text-center py-2">                View All <i class="fas fa-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stat-card-3">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <h5 class="card-title">Today's Appointments</h5>
+                        <h2 class="mb-0">{{ $stats['today_appointments'] ?? 0 }}</h2>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-calendar-day fa-3x"></i>
+                    </div>
+                </div>
+            </div>
+            <a href="{{ route('hospital.appointments') }}?status=pending" class="btn btn-sm btn-warning">
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stat-card-4">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <h5 class="card-title">Total Patients</h5>
+                        <h2 class="mb-0">{{ $stats['total_patients'] ?? 0 }}</h2>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="fas fa-users fa-3x"></i>
+                    </div>
+                </div>
+            </div>
+            <a href="{{ route('hospital.patients') }}" class="card-footer text-white text-center py-2">
+                View Patients <i class="fas fa-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Today's Appointments -->
+    <div class="col-xl-8 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-calendar-day me-2"></i> Today's Appointments
+                        <span class="badge bg-primary ms-2">{{ $todayAppointments->count() }}</span>
+                    </h5>
+                    <a href="{{ route('hospital.appointments.today') }}" class="btn btn-sm btn-primary">
+                </div>
+            </div>
+            <div class="card-body">
+                @if($todayAppointments->isEmpty())
+                    <div class="text-center py-4">
+                        <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No appointments scheduled for today.</p>
+                    </div>
+                @else
                     <div class="table-responsive">
-                        <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                        <table class="table table-sm">
                             <thead>
                                 <tr>
-                                    <th>ID</th>
-                                    <th>Patient Name</th>
+                                    <th>Time</th>
+                                    <th>Patient</th>
                                     <th>Type</th>
-                                    <th>Appointment Date</th>
-                                    <th>Vaccine</th>
                                     <th>Status</th>
-                                    <th>Actions</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($recentAppointments as $appointment)
+                                @foreach($todayAppointments as $appointment)
                                 <tr>
-                                    <td>#{{ $appointment->id }}</td>
-                                    <td>{{ $appointment->patient->name ?? 'N/A' }}</td>
                                     <td>
-                                        <span class="badge bg-{{ $appointment->type == 'test' ? 'info' : 'success' }}">
-                                            {{ ucfirst($appointment->type) }}
-                                        </span>
+                                        {{ date('h:i A', strtotime($appointment->appointment_time)) }}
                                     </td>
-                                    <td>{{ \Carbon\Carbon::parse($appointment->appointment_date)->format('d M Y, h:i A') }}</td>
-                                    <td>{{ $appointment->vaccine->name ?? 'N/A' }}</td>
+                                    <td>
+                                        <a href="{{ route('hospital.patients.show', $appointment->patient) }}">
+                                            {{ $appointment->patient->name }}
+                                        </a>
+                                    </td>
+                                    <td>
+                                        @if($appointment->type === 'test')
+                                            <span class="badge bg-info">Test</span>
+                                        @else
+                                            <span class="badge bg-success">Vaccination</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         <span class="badge bg-{{ $appointment->status == 'approved' ? 'success' : ($appointment->status == 'pending' ? 'warning' : 'danger') }}">
                                             {{ ucfirst($appointment->status) }}
                                         </span>
                                     </td>
                                     <td>
-                                        <a href="{{ route('hospital.appointments') }}" class="btn btn-sm btn-info">
-                                            <i class="fas fa-eye"></i> View
+                                        <a href="{{ route('hospital.appointments.show', $appointment) }}" 
+                                           class="btn btn-sm btn-primary">
+                                            <i class="fas fa-eye"></i>
                                         </a>
                                     </td>
                                 </tr>
@@ -129,50 +166,132 @@
                             </tbody>
                         </table>
                     </div>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Appointments -->
+    <div class="col-xl-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-clock me-2"></i> Pending Approval
+                        <span class="badge bg-warning ms-2">{{ $pendingAppointments->count() }}</span>
+                    </h5>
+                    <a href="{{ route('hospital.appointments') }}?status=approved" class="btn btn-sm btn-primary">
                 </div>
             </div>
+            <div class="card-body">
+                @if($pendingAppointments->isEmpty())
+                    <p class="text-muted mb-0">No pending appointments.</p>
+                @else
+                    <div class="list-group">
+                        @foreach($pendingAppointments as $appointment)
+                        <a href="{{ route('hospital.appointments.show', $appointment) }}" 
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex w-100 justify-content-between">
+                                <h6 class="mb-1">{{ $appointment->patient->name }}</h6>
+                                <small>{{ date('d M', strtotime($appointment->appointment_date)) }}</small>
+                            </div>
+                            <p class="mb-1">
+                                @if($appointment->type === 'test')
+                                    <span class="badge bg-info">Test</span>
+                                @else
+                                    <span class="badge bg-success">Vaccination</span>
+                                @endif
+                                - {{ date('h:i A', strtotime($appointment->appointment_time)) }}
+                            </p>
+                            @if($appointment->reason)
+                                <small class="text-muted">{{ Str::limit($appointment->reason, 40) }}</small>
+                            @endif
+                        </a>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+</div>
 
-            <!-- Quick Actions -->
-            <div class="row">
-                <div class="col-lg-3 col-md-6 mb-4">
-                    <a href="{{ route('hospital.appointments') }}" class="card text-white bg-primary h-100 text-decoration-none">
-                        <div class="card-body text-center py-4">
-                            <i class="fas fa-calendar-check fa-3x mb-3"></i>
-                            <h5 class="card-title">Manage Appointments</h5>
-                            <p class="card-text">View and manage all appointments</p>
-                        </div>
-                    </a>
-                </div>
+<div class="row">
+    <!-- Additional Stats -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-virus me-2"></i> Test Appointments
+                </h6>
+            </div>
+            <div class="card-body text-center">
+                <h2 class="text-info">{{ $stats['test_appointments'] ?? 0 }}</h2>
+                <p class="mb-0">Total COVID Tests</p>
+            </div>
+        </div>
+    </div>
 
-                <div class="col-lg-3 col-md-6 mb-4">
-                    <a href="{{ route('hospital.vaccines') }}" class="card text-white bg-success h-100 text-decoration-none">
-                        <div class="card-body text-center py-4">
-                            <i class="fas fa-syringe fa-3x mb-3"></i>
-                            <h5 class="card-title">Vaccine Inventory</h5>
-                            <p class="card-text">Manage vaccine stock</p>
-                        </div>
-                    </a>
-                </div>
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-syringe me-2"></i> Vaccination Appointments
+                </h6>
+            </div>
+            <div class="card-body text-center">
+                <h2 class="text-success">{{ $stats['vaccination_appointments'] ?? 0 }}</h2>
+                <p class="mb-0">Total Vaccinations</p>
+            </div>
+        </div>
+    </div>
 
-                <div class="col-lg-3 col-md-6 mb-4">
-                    <a href="{{ route('hospital.test-results') }}" class="card text-white bg-info h-100 text-decoration-none">
-                        <div class="card-body text-center py-4">
-                            <i class="fas fa-file-medical fa-3x mb-3"></i>
-                            <h5 class="card-title">Test Results</h5>
-                            <p class="card-text">Upload test results</p>
-                        </div>
-                    </a>
-                </div>
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-check-circle me-2"></i> Approved Appointments
+                </h6>
+            </div>
+            <div class="card-body text-center">
+                <h2 class="text-purple">{{ $stats['approved_appointments'] ?? 0 }}</h2>
+                <p class="mb-0">Approved Appointments</p>
+            </div>
+        </div>
+    </div>
+</div>
 
-                <div class="col-lg-3 col-md-6 mb-4">
-                    <a href="{{ route('hospital.vaccinations') }}" class="card text-white bg-warning h-100 text-decoration-none">
-                        <div class="card-body text-center py-4">
-                            <i class="fas fa-user-md fa-3x mb-3"></i>
-                            <h5 class="card-title">Vaccinations</h5>
-                            <p class="card-text">Record vaccinations</p>
-                        </div>
-                    </a>
-                </div>
+<!-- Quick Actions -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-bolt me-2"></i> Quick Actions
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <a href="{{ route('hospital.appointments.pending') }}" class="btn btn-warning w-100 py-3">
+                    <i class="fas fa-clock fa-2x mb-2"></i><br>
+                    Pending Requests
+                </a>
+            </div>
+            <div class="col-md-3 mb-3">
+                <a href="{{ route('hospital.patients') }}" class="btn btn-info w-100 py-3">
+                    <i class="fas fa-users fa-2x mb-2"></i><br>
+                    View Patients
+                </a>
+            </div>
+            <div class="col-md-3 mb-3">
+                <a href="{{ route('hospital.vaccines') }}" class="btn btn-success w-100 py-3">
+                    <i class="fas fa-syringe fa-2x mb-2"></i><br>
+                    Vaccine Stock
+                </a>
+            </div>
+            <div class="col-md-3 mb-3">
+                <a href="{{ route('hospital.profile') }}" class="btn btn-primary w-100 py-3">
+                    <i class="fas fa-hospital fa-2x mb-2"></i><br>
+                    Hospital Profile
+                </a>
             </div>
         </div>
     </div>
@@ -181,35 +300,31 @@
 
 @push('styles')
 <style>
-    .card {
-        border-radius: 0.35rem;
-        transition: transform 0.2s;
+    .text-purple {
+        color: #6f42c1;
     }
-    .card:hover {
-        transform: translateY(-5px);
+    .stat-card-1 {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
     }
-    .border-left-primary {
-        border-left: 0.25rem solid #4e73df !important;
+    .stat-card-2 {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
     }
-    .border-left-success {
-        border-left: 0.25rem solid #1cc88a !important;
+    .stat-card-3 {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        color: white;
     }
-    .border-left-warning {
-        border-left: 0.25rem solid #f6c23e !important;
+    .stat-card-4 {
+        background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        color: white;
     }
-    .border-left-info {
-        border-left: 0.25rem solid #36b9cc !important;
+    .stat-card-1 .card-footer, 
+    .stat-card-2 .card-footer, 
+    .stat-card-3 .card-footer, 
+    .stat-card-4 .card-footer {
+        background: rgba(0,0,0,0.1);
+        border-top: 1px solid rgba(255,255,255,0.2);
     }
 </style>
-@endpush
-
-@push('scripts')
-<!-- Page level plugins -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    // You can add charts here if needed
-    document.addEventListener('DOMContentLoaded', function() {
-        console.log('Dashboard loaded');
-    });
-</script>
 @endpush

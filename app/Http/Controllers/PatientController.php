@@ -120,7 +120,7 @@ class PatientController extends Controller
         $validated = $request->validate([
             'hospital_id' => 'required|exists:hospitals,id',
             'vaccine_id' => 'nullable|exists:vaccines,id',
-            'appointment_type' => 'required|in:test,vaccination',
+            'type' => 'required|in:test,vaccination',
             'appointment_date' => 'required|date|after:today',
             'appointment_time' => 'required|date_format:H:i',
             'reason' => 'nullable|string|max:500',
@@ -141,7 +141,7 @@ class PatientController extends Controller
         }
 
         // For vaccination appointments, check vaccine availability
-        if ($validated['appointment_type'] === 'vaccination' && isset($validated['vaccine_id'])) {
+        if ($validated['type'] === 'vaccination' && isset($validated['vaccine_id'])) {
             $vaccine = Vaccine::findOrFail($validated['vaccine_id']);
 
             // Check if hospital has this vaccine
@@ -167,8 +167,8 @@ class PatientController extends Controller
             $appointment = Appointment::create([
                 'patient_id' => $user->id,
                 'hospital_id' => $validated['hospital_id'],
-                'vaccine_id' => $validated['appointment_type'] === 'vaccination' ? $validated['vaccine_id'] : null,
-                'appointment_type' => $validated['appointment_type'],
+                'vaccine_id' => $validated['type'] === 'vaccination' ? $validated['vaccine_id'] : null,
+                'type' => $validated['type'],
                 'appointment_date' => $validated['appointment_date'],
                 'appointment_time' => $validated['appointment_time'],
                 'reason' => $validated['reason'] ?? null,
@@ -285,7 +285,7 @@ class PatientController extends Controller
         ]);
 
         // If it was a vaccination appointment, restore vaccine quantity
-        if ($appointment->appointment_type === 'vaccination' && $appointment->vaccine_id) {
+        if ($appointment->type === 'vaccination' && $appointment->vaccine_id) {
             $hospital = $appointment->hospital;
             $vaccine = $appointment->vaccine;
 
@@ -430,8 +430,8 @@ class PatientController extends Controller
         // Add some statistics for the profile page
         $stats = [
             'total_appointments' => $user->appointments()->count(),
-            'test_appointments' => $user->appointments()->where('appointment_type', 'test')->count(),
-            'vaccination_appointments' => $user->appointments()->where('appointment_type', 'vaccination')->count(),
+            'test_appointments' => $user->appointments()->where('type', 'test')->count(),
+            'vaccination_appointments' => $user->appointments()->where('type', 'vaccination')->count(),
             'pending_appointments' => $user->appointments()->where('status', 'pending')->count(),
             'test_results' => $user->testResults()->count(),
             'vaccination_records' => $user->vaccinationRecords()->count(),
@@ -567,7 +567,7 @@ class PatientController extends Controller
     public function bookAppointment(Request $request, $hospitalId)
     {
         $validated = $request->validate([
-            'appointment_type' => 'required|in:test,vaccination',
+            'type' => 'required|in:test,vaccination',
             'appointment_date' => 'required|date|after:today',
             'appointment_time' => 'required|date_format:H:i',
             'vaccine_id' => 'nullable|exists:vaccines,id',
@@ -589,7 +589,7 @@ class PatientController extends Controller
         }
 
         // For vaccination appointments, check vaccine availability
-        if ($validated['appointment_type'] === 'vaccination' && isset($validated['vaccine_id'])) {
+        if ($validated['type'] === 'vaccination' && isset($validated['vaccine_id'])) {
             $vaccine = Vaccine::findOrFail($validated['vaccine_id']);
 
             // Check if hospital has this vaccine
@@ -615,8 +615,8 @@ class PatientController extends Controller
             $appointment = Appointment::create([
                 'patient_id' => $user->id,
                 'hospital_id' => $hospitalId,
-                'vaccine_id' => $validated['appointment_type'] === 'vaccination' ? $validated['vaccine_id'] : null,
-                'appointment_type' => $validated['appointment_type'],
+                'vaccine_id' => $validated['type'] === 'vaccination' ? $validated['vaccine_id'] : null,
+                'type' => $validated['type'],
                 'appointment_date' => $validated['appointment_date'],
                 'appointment_time' => $validated['appointment_time'],
                 'reason' => $validated['reason'] ?? null,

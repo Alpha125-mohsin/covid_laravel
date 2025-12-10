@@ -66,5 +66,7 @@ class Kernel extends HttpKernel
         'admin' => \App\Http\Middleware\CheckRole::class . ':admin',
         'hospital' => \App\Http\Middleware\CheckRole::class . ':hospital',
         'patient' => \App\Http\Middleware\CheckRole::class . ':patient',
+        'checkrole' => \App\Http\Middleware\CheckRole::class,
+        'checkhospital' => \App\Http\Middleware\CheckHospitalRole::class,
     ];
 }

@@ -99,21 +99,21 @@
                     <div class="row">
                         <!-- Appointment Type -->
                         <div class="col-md-6 mb-3">
-                            <label for="appointment_type" class="form-label">
+                            <label for="type" class="form-label">
                                 <i class="fas fa-stethoscope me-1"></i> Appointment Type *
                             </label>
-                            <select name="appointment_type" id="appointment_type" 
-                                    class="form-control @error('appointment_type') is-invalid @enderror" required 
+                            <select name="type" id="type" 
+                                    class="form-control @error('type') is-invalid @enderror" required 
                                     onchange="toggleVaccineField()">
                                 <option value="">-- Select Appointment Type --</option>
-                                <option value="test" {{ old('appointment_type') == 'test' ? 'selected' : '' }}>
+                                <option value="test" {{ old('type') == 'test' ? 'selected' : '' }}>
                                     <i class="fas fa-virus me-1"></i> COVID-19 Test
                                 </option>
-                                <option value="vaccination" {{ old('appointment_type') == 'vaccination' ? 'selected' : '' }}>
+                                <option value="vaccination" {{ old('type') == 'vaccination' ? 'selected' : '' }}>
                                     <i class="fas fa-syringe me-1"></i> Vaccination
                                 </option>
                             </select>
-                            @error('appointment_type')
+                            @error('type')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                             <div class="form-text">
@@ -452,7 +452,7 @@
 
     // Toggle vaccine field based on appointment type
     function toggleVaccineField() {
-        const type = document.getElementById('appointment_type').value;
+        const type = document.getElementById('type').value;
         const vaccineField = document.getElementById('vaccineField');
         const vaccineSelect = document.getElementById('vaccine_id');
         
@@ -469,7 +469,7 @@
     
     // Form validation
     document.getElementById('bookingForm').addEventListener('submit', function(e) {
-        const type = document.getElementById('appointment_type').value;
+        const type = document.getElementById('type').value;
         const vaccineId = document.getElementById('vaccine_id').value;
         const appointmentDate = document.getElementById('appointment_date').value;
         const appointmentTime = document.getElementById('appointment_time').value;
@@ -479,7 +479,7 @@
         if (!type) {
             e.preventDefault();
             showAlert('Please select an appointment type.', 'warning');
-            document.getElementById('appointment_type').focus();
+            document.getElementById('type').focus();
             return false;
         }
         
