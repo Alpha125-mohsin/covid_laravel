@@ -10,6 +10,7 @@ class TestResult extends Model
     use HasFactory;
 
     protected $fillable = [
+        'patient_id',
         'appointment_id',
         'result',
         'notes',
@@ -19,10 +20,15 @@ class TestResult extends Model
     ];
 
     protected $casts = [
-        'test_date' => 'date'
+        'test_date' => 'date',
     ];
 
     // Relationships
+    public function patient()
+    {
+        return $this->belongsTo(User::class, 'patient_id');
+    }
+
     public function appointment()
     {
         return $this->belongsTo(Appointment::class);

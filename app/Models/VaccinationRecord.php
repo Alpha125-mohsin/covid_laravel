@@ -20,12 +20,24 @@ class VaccinationRecord extends Model
     ];
 
     protected $casts = [
-        'vaccination_date' => 'date'
+        'vaccination_date' => 'date',
     ];
 
     // Relationships
     public function appointment()
     {
         return $this->belongsTo(Appointment::class);
+    }
+
+    // Access appointment's patient
+    public function patient()
+    {
+        return $this->appointment->patient ?? null;
+    }
+
+    // Access appointment's vaccine
+    public function vaccine()
+    {
+        return $this->appointment->vaccine ?? null;
     }
 }

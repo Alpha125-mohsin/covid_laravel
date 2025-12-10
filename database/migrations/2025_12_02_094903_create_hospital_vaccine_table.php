@@ -12,8 +12,13 @@ class CreateHospitalVaccineTable extends Migration
             $table->id();
             $table->foreignId('hospital_id')->constrained()->onDelete('cascade');
             $table->foreignId('vaccine_id')->constrained()->onDelete('cascade');
-            $table->integer('quantity');
+            $table->integer('quantity')->default(0);
+            $table->integer('available_quantity')->default(0); // For tracking real-time availability
+            $table->decimal('price', 8, 2)->nullable();
             $table->timestamps();
+            
+            // Unique constraint to prevent duplicate hospital-vaccine pairs
+            $table->unique(['hospital_id', 'vaccine_id']);
         });
     }
 

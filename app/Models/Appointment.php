@@ -13,15 +13,16 @@ class Appointment extends Model
         'patient_id',
         'hospital_id',
         'vaccine_id',
-        'type',
+        'appointment_type',
         'appointment_date',
         'appointment_time',
         'status',
-        'reason'
+        'reason',
+        'notes'
     ];
 
     protected $casts = [
-        'appointment_date' => 'date'
+        'appointment_date' => 'date',
     ];
 
     // Relationships
@@ -48,5 +49,31 @@ class Appointment extends Model
     public function vaccinationRecord()
     {
         return $this->hasOne(VaccinationRecord::class);
+    }
+
+    // Scopes
+    public function scopePending($query)
+    {
+        return $query->where('status', 'pending');
+    }
+
+    public function scopeApproved($query)
+    {
+        return $query->where('status', 'approved');
+    }
+
+    public function scopeCompleted($query)
+    {
+        return $query->where('status', 'completed');
+    }
+
+    public function scopeToday($query)
+    {
+        return $query->whereDate('appointment_date', today());
+    }
+
+    public function scopeUpcoming($query)
+    {
+        return $query->whereDate('appointment_date', '>=', today());
     }
 }

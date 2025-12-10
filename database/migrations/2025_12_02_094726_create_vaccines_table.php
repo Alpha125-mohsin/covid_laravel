@@ -12,9 +12,14 @@ class CreateVaccinesTable extends Migration
             $table->id();
             $table->string('name');
             $table->string('manufacturer');
-            $table->integer('total_doses');
-            $table->integer('available_doses');
+            $table->string('type')->nullable(); // mRNA, Viral Vector, etc.
+            $table->integer('doses_required')->default(2);
+            $table->integer('interval_days')->nullable(); // Days between doses
+            $table->integer('total_doses')->default(0);
+            $table->integer('available_doses')->default(0);
+            $table->text('description')->nullable();
             $table->enum('status', ['available', 'unavailable'])->default('available');
+            $table->decimal('price', 8, 2)->nullable();
             $table->timestamps();
         });
     }

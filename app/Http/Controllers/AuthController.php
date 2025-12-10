@@ -46,57 +46,66 @@ class AuthController extends Controller
         return view('auth.register', compact('type'));
     }
 
-    public function register(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-            'role' => 'required|in:patient,hospital',
-            'phone' => 'required|string|max:15'
-        ]);
+   public function register(Request $request)
+{
+    $request->validate([
+        'name' => 'required|string|max:255',
+        'email' => 'required|string|email|max:255|unique:users',
+        'password' => 'required|string|min:8|confirmed',
+        'role' => 'required|in:patient,hospital',
+        'phone' => 'required|string|max:15',
+        'address' => 'required|string|max:500',
+        'city' => 'required|string|max:100',
+        'state' => 'required|string|max:100',
+        'pincode' => 'required|string|max:10',
+        'dob' => 'required_if:role,patient|date|before:today',
+        'gender' => 'required_if:role,patient|in:male,female,other',
+    ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
+    // Create user
+    $user = User::create([
+        'name' => $request->name,
+        'email' => $request->email,
+        'password' => Hash::make($request->password),
+        'role' => $request->role,
+        'phone' => $request->phone,
+        'address' => $request->address,
+        'city' => $request->city,
+        'state' => $request->state,
+        'pincode' => $request->pincode,
+        'dob' => $request->dob,
+        'gender' => $request->gender,
+        'status' => 'active'
+    ]);
 
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role,
-            'phone' => $request->phone,
+    // If registering as hospital, create hospital profile
+    if ($request->role === 'hospital') {
+        Hospital::create([
+            'user_id' => $user->id,
+            'hospital_name' => $request->hospital_name ?? $request->name,
+            'license_number' => $request->license_number,
+            'contact_person' => $request->name,
+            'contact_phone' => $request->phone,
             'address' => $request->address,
             'city' => $request->city,
             'state' => $request->state,
             'pincode' => $request->pincode,
-            'dob' => $request->dob,
-            'gender' => $request->gender
+            'status' => 'pending' // Hospitals need admin approval
         ]);
-
-        if ($request->role === 'hospital') {
-            Hospital::create([
-                'user_id' => $user->id,
-                'hospital_name' => $request->hospital_name,
-                'license_number' => $request->license_number,
-                'contact_person' => $request->contact_person,
-                'contact_phone' => $request->contact_phone,
-                'address' => $request->address,
-                'city' => $request->city,
-                'state' => $request->state,
-                'pincode' => $request->pincode,
-                'status' => 'pending'
-            ]);
-        }
-
-        Auth::login($user);
-
-        if ($user->role === 'hospital') {
-            return redirect()->route('hospital.dashboard');
-        } else {
-            return redirect()->route('patient.dashboard');
-        }
     }
+
+    // Log the user in
+    Auth::login($user);
+
+    // Redirect based on role
+    if ($user->isAdmin()) {
+        return redirect()->route('admin.dashboard');
+    } elseif ($user->isHospital()) {
+        return redirect()->route('hospital.dashboard');
+    } else {
+        return redirect()->route('patient.dashboard');
+    }
+}
 
     public function logout(Request $request)
     {

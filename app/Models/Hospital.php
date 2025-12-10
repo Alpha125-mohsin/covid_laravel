@@ -38,12 +38,13 @@ class Hospital extends Model
     public function vaccines()
     {
         return $this->belongsToMany(Vaccine::class, 'hospital_vaccine')
-                    ->withPivot('quantity')
+                    ->withPivot(['quantity', 'available_quantity', 'price'])
                     ->withTimestamps();
     }
 
-    public function getAvailableVaccines()
+    public function availableVaccines()
     {
-        return $this->vaccines()->where('status', 'available')->get();
+        return $this->vaccines()
+                    ->wherePivot('available_quantity', '>', 0);
     }
 }
