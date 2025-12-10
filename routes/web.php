@@ -28,11 +28,11 @@ Route::get('/hospitals/{hospital}', [HospitalController::class, 'publicShow'])->
 // ================= AUTHENTICATED ROUTES =================
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-    
+
     // Common Profile Routes
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    
+
     // Change Password
     Route::get('/change-password', [AuthController::class, 'showChangePasswordForm'])->name('password.change');
     Route::post('/change-password', [AuthController::class, 'changePassword'])->name('password.update');
@@ -79,7 +79,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/appointments/{appointment}', [AdminController::class, 'appointmentDetails'])->name('appointments.show');
     Route::post('/appointments/{appointment}/approve', [AdminController::class, 'approveAppointment'])->name('appointments.approve');
     Route::post('/appointments/{appointment}/reject', [AdminController::class, 'rejectAppointment'])->name('appointments.reject');
-    
+
     // Reports
     Route::get('/reports', [AdminController::class, 'reports'])->name('reports');
     Route::get('/reports/test-results', [AdminController::class, 'testResultsReport'])->name('reports.test-results');
@@ -115,7 +115,13 @@ Route::prefix('hospital')->name('hospital.')->middleware(['auth', 'hospital'])->
     Route::get('/appointments/today', [HospitalController::class, 'todayAppointments'])->name('appointments.today');
     Route::get('/appointments/{appointment}', [HospitalController::class, 'appointmentDetails'])->name('appointments.show');
     Route::get('/appointments/details/{id}', [HospitalController::class, 'appointmentDetailsById'])->name('appointments.show.id');
-    
+    Route::get('/test-results', [HospitalController::class, 'testResults'])->name('test-results');
+    Route::get('/test-results/{appointment}/create', [HospitalController::class, 'createTestResult'])->name('test-results.create');
+    Route::post('/test-results/{appointment}/store', [HospitalController::class, 'storeTestResult'])->name('test-results.store');
+    Route::get('/test-results/{testResult}/edit', [HospitalController::class, 'editTestResult'])->name('test-results.edit');
+    Route::put('/test-results/{testResult}/update', [HospitalController::class, 'updateTestResult'])->name('test-results.update');
+    Route::get('/test-results/{testResult}/download-certificate', [HospitalController::class, 'downloadTestCertificate'])->name('test-results.download-certificate');
+    Route::get('/test-results/generate-report', [HospitalController::class, 'generateTestReport'])->name('test-results.generate-report');
     // Appointment Actions
     Route::post('/appointments/{appointment}/approve', [HospitalController::class, 'approveAppointment'])->name('appointments.approve');
     Route::post('/appointments/{appointment}/reject', [HospitalController::class, 'rejectAppointment'])->name('appointments.reject');
@@ -123,19 +129,12 @@ Route::prefix('hospital')->name('hospital.')->middleware(['auth', 'hospital'])->
     Route::post('/appointments/{appointment}/status', [HospitalController::class, 'updateAppointmentStatus'])->name('appointments.update-status');
 
     // Test Results Management
-    Route::get('/test-results', [HospitalController::class, 'testResults'])->name('test-results');
-    Route::get('/test-results/create/{appointment}', [HospitalController::class, 'createTestResult'])->name('test-results.create');
-    Route::post('/test-results/{appointment}', [HospitalController::class, 'storeTestResult'])->name('test-results.store');
-    Route::get('/test-results/{testResult}/edit', [HospitalController::class, 'editTestResult'])->name('test-results.edit');
-    Route::put('/test-results/{testResult}', [HospitalController::class, 'updateTestResult'])->name('test-results.update');
-
     // Vaccination Management
     Route::get('/vaccinations', [HospitalController::class, 'vaccinations'])->name('vaccinations');
-    Route::get('/vaccinations/create/{appointment}', [HospitalController::class, 'createVaccinationRecord'])->name('vaccinations.create');
-    Route::post('/vaccinations/{appointment}', [HospitalController::class, 'storeVaccinationRecord'])->name('vaccinations.store');
-    Route::get('/vaccination-records/{record}/edit', [HospitalController::class, 'editVaccinationRecord'])->name('vaccination-records.edit');
-    Route::put('/vaccination-records/{record}', [HospitalController::class, 'updateVaccinationRecord'])->name('vaccination-records.update');
-
+    Route::get('/vaccinations/{appointment}/update', [HospitalController::class, 'createVaccinationRecord'])->name('vaccinations.update.form');
+    Route::post('/vaccinations/{appointment}/update', [HospitalController::class, 'storeVaccinationRecord'])->name('vaccinations.update');
+    Route::get('/vaccination-records', [HospitalController::class, 'vaccinationRecords'])->name('vaccination-records');
+    Route::get('/vaccination-records/generate-report', [HospitalController::class, 'generateVaccinationReport'])->name('vaccination-records.generate-report');
     // Vaccine Inventory Management
     Route::get('/vaccines', [HospitalController::class, 'vaccines'])->name('vaccines');
     Route::post('/vaccines/{vaccine}/attach', [HospitalController::class, 'attachVaccine'])->name('vaccines.attach');

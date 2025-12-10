@@ -182,7 +182,6 @@ class HospitalController extends Controller
         ]);
         
         if ($request->hasFile('registration_certificate')) {
-            // Delete old file if exists
             if ($hospital->registration_certificate_path) {
                 Storage::disk('public')->delete($hospital->registration_certificate_path);
             }
@@ -211,133 +210,7 @@ class HospitalController extends Controller
         
         return back()->with('success', 'Password changed successfully.');
     }
-     public function pendingAppointments(Request $request)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        $query = $hospital->appointments()
-            ->with(['patient', 'vaccine'])
-            ->where('status', 'pending');
-        
-        if ($request->has('type') && $request->type) {
-            $query->where('type', $request->type);
-        }
-        
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->whereHas('patient', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-        
-        $appointments = $query->orderBy('appointment_date', 'asc')
-            ->orderBy('appointment_time', 'asc')
-            ->paginate(20);
-        
-        return view('hospital.appointments.pending', compact('appointments', 'hospital'));
-    }
-     public function approvedAppointments(Request $request)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        $query = $hospital->appointments()
-            ->with(['patient', 'vaccine'])
-            ->where('status', 'approved');
-        
-        if ($request->has('type') && $request->type) {
-            $query->where('type', $request->type);
-        }
-        
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->whereHas('patient', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-        
-        $appointments = $query->orderBy('appointment_date', 'asc')
-            ->orderBy('appointment_time', 'asc')
-            ->paginate(20);
-        
-        return view('hospital.appointments.approved', compact('appointments', 'hospital'));
-    }
-    public function completedAppointments(Request $request)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        $query = $hospital->appointments()
-            ->with(['patient', 'vaccine'])
-            ->where('status', 'completed');
-        
-        if ($request->has('type') && $request->type) {
-            $query->where('type', $request->type);
-        }
-        
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->whereHas('patient', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-        
-        $appointments = $query->orderBy('appointment_date', 'desc')
-            ->orderBy('appointment_time', 'desc')
-            ->paginate(20);
-        
-        return view('hospital.appointments.completed', compact('appointments', 'hospital'));
-    }
     
-    public function cancelledAppointments(Request $request)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        $query = $hospital->appointments()
-            ->with(['patient', 'vaccine'])
-            ->where('status', 'cancelled');
-        
-        if ($request->has('type') && $request->type) {
-            $query->where('type', $request->type);
-        }
-        
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->whereHas('patient', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-        
-        $appointments = $query->orderBy('appointment_date', 'desc')
-            ->orderBy('appointment_time', 'desc')
-            ->paginate(20);
-        
-        return view('hospital.appointments.cancelled', compact('appointments', 'hospital'));
-    }
-     public function todayAppointments()
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        $appointments = $hospital->appointments()
-            ->with(['patient', 'vaccine'])
-            ->whereDate('appointment_date', today())
-            ->where('status', 'approved')
-            ->orderBy('appointment_time')
-            ->get();
-        
-        return view('hospital.appointments.today', compact('appointments', 'hospital'));
-    }
     // ============ PATIENT MANAGEMENT ============
     public function patients(Request $request)
     {
@@ -393,7 +266,6 @@ class HospitalController extends Controller
         $user = Auth::user();
         $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
         
-        // Verify patient has appointments with this hospital
         $hasAppointments = $patient->appointments()
             ->where('hospital_id', $hospital->id)
             ->exists();
@@ -445,7 +317,6 @@ class HospitalController extends Controller
         $query = $hospital->appointments()
             ->with(['patient', 'vaccine']);
         
-        // Filters
         if ($request->has('status') && $request->status) {
             $query->where('status', $request->status);
         }
@@ -513,9 +384,6 @@ class HospitalController extends Controller
             'notes' => $request->notes,
         ]);
         
-        // Send notification to patient
-        // You can implement notification system here
-        
         return redirect()->back()->with('success', 'Appointment status updated successfully.');
     }
     
@@ -543,9 +411,6 @@ class HospitalController extends Controller
             'requested_by_hospital' => true,
         ]);
         
-        // Send notification to patient
-        // Implement notification system
-        
         return redirect()->back()->with('success', 'Appointment request sent to patient successfully.');
     }
     
@@ -555,6 +420,17 @@ class HospitalController extends Controller
         $user = Auth::user();
         $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
         
+        // Get approved test appointments without results
+        $pendingTestAppointments = Appointment::where('hospital_id', $hospital->id)
+            ->where('type', 'test')
+            ->where('status', 'approved')
+            ->whereDoesntHave('testResult')
+            ->with('patient')
+            ->orderBy('appointment_date', 'asc')
+            ->orderBy('appointment_time', 'asc')
+            ->get();
+        
+        // Get completed test results
         $query = TestResult::whereHas('appointment', function ($query) use ($hospital) {
             $query->where('hospital_id', $hospital->id);
         })
@@ -587,6 +463,7 @@ class HospitalController extends Controller
             'total' => TestResult::whereHas('appointment', function ($query) use ($hospital) {
                 $query->where('hospital_id', $hospital->id);
             })->count(),
+            'pending' => $pendingTestAppointments->count(),
             'positive' => TestResult::whereHas('appointment', function ($query) use ($hospital) {
                 $query->where('hospital_id', $hospital->id);
             })->where('result', 'positive')->count(),
@@ -598,7 +475,7 @@ class HospitalController extends Controller
             })->where('result', 'inconclusive')->count(),
         ];
         
-        return view('hospital.test-results.index', compact('testResults', 'stats', 'hospital'));
+        return view('hospital.test-results.index', compact('testResults', 'pendingTestAppointments', 'stats', 'hospital'));
     }
     
     public function createTestResult(Appointment $appointment)
@@ -618,7 +495,6 @@ class HospitalController extends Controller
             return redirect()->back()->with('error', 'Only approved appointments can have test results.');
         }
         
-        // Check if test result already exists
         $existingResult = TestResult::where('appointment_id', $appointment->id)->first();
         if ($existingResult) {
             return redirect()->route('hospital.test-results.edit', $existingResult);
@@ -659,11 +535,7 @@ class HospitalController extends Controller
             'certificate_path' => $certificatePath,
         ]);
         
-        // Update appointment status
         $appointment->update(['status' => 'completed']);
-        
-        // Send notification to patient
-        // Implement notification system
         
         return redirect()->route('hospital.test-results')->with('success', 'Test result recorded successfully.');
     }
@@ -705,7 +577,6 @@ class HospitalController extends Controller
         ];
         
         if ($request->hasFile('certificate')) {
-            // Delete old certificate
             if ($testResult->certificate_path) {
                 Storage::disk('public')->delete($testResult->certificate_path);
             }
@@ -779,16 +650,25 @@ class HospitalController extends Controller
         $user = Auth::user();
         $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
         
+        // Get approved vaccination appointments without records
+        $pendingVaccinationAppointments = Appointment::where('hospital_id', $hospital->id)
+            ->where('type', 'vaccination')
+            ->where('status', 'approved')
+            ->whereDoesntHave('vaccinationRecord')
+            ->with(['patient', 'vaccine'])
+            ->orderBy('appointment_date', 'asc')
+            ->orderBy('appointment_time', 'asc')
+            ->get();
+        
+        // Get completed vaccination records
         $query = VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
             $query->where('hospital_id', $hospital->id);
         })
         ->with(['appointment.patient', 'appointment.vaccine'])
         ->orderBy('vaccination_date', 'desc');
         
-        if ($request->has('vaccine_id') && $request->vaccine_id) {
-            $query->whereHas('appointment', function ($q) use ($request) {
-                $q->where('vaccine_id', $request->vaccine_id);
-            });
+        if ($request->has('vaccine_name') && $request->vaccine_name) {
+            $query->where('vaccine_name', 'like', "%{$request->vaccine_name}%");
         }
         
         if ($request->has('date_from') && $request->date_from) {
@@ -807,12 +687,11 @@ class HospitalController extends Controller
             });
         }
         
-        $vaccinations = $query->paginate(20);
-        
-        $vaccines = Vaccine::all();
+        $vaccinationRecords = $query->paginate(20);
         
         $stats = [
-            'total' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
+            'pending' => $pendingVaccinationAppointments->count(),
+            'completed' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
                 $query->where('hospital_id', $hospital->id);
             })->count(),
             'first_dose' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
@@ -826,10 +705,10 @@ class HospitalController extends Controller
             })->where('dose_number', '>', 2)->count(),
         ];
         
-        return view('hospital.vaccinations.index', compact('vaccinations', 'vaccines', 'stats', 'hospital'));
+        return view('hospital.vaccinations.index', compact('vaccinationRecords', 'pendingVaccinationAppointments', 'stats', 'hospital'));
     }
     
-    public function createVaccinationRecord(Appointment $appointment)
+    public function updateVaccination(Request $request, Appointment $appointment)
     {
         $user = Auth::user();
         $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
@@ -842,79 +721,40 @@ class HospitalController extends Controller
             return redirect()->back()->with('error', 'This appointment is not for vaccination.');
         }
         
-        if ($appointment->status !== 'approved') {
-            return redirect()->back()->with('error', 'Only approved appointments can have vaccination records.');
-        }
-        
-        // Check if vaccination record already exists
-        $existingRecord = VaccinationRecord::where('appointment_id', $appointment->id)->first();
-        if ($existingRecord) {
-            return redirect()->route('hospital.vaccination-records.edit', $existingRecord);
-        }
-        
-        // Get previous vaccination records for this patient and vaccine
-        $previousRecords = VaccinationRecord::whereHas('appointment', function ($query) use ($appointment) {
-            $query->where('patient_id', $appointment->patient_id)
-                ->where('vaccine_id', $appointment->vaccine_id);
-        })->orderBy('dose_number', 'desc')->get();
-        
-        $nextDoseNumber = $previousRecords->count() + 1;
-        
-        // Check if vaccine exists and get details
-        $vaccine = Vaccine::find($appointment->vaccine_id);
-        
-        return view('hospital.vaccinations.create', compact('appointment', 'previousRecords', 'nextDoseNumber', 'vaccine', 'hospital'));
-    }
-    
-    public function storeVaccinationRecord(Request $request, Appointment $appointment)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        if ($appointment->hospital_id !== $hospital->id) {
-            abort(403, 'Unauthorized action.');
-        }
-        
-        $validated = $request->validate([
+        $request->validate([
+            'vaccine_name' => 'required|string|max:255',
             'dose_number' => 'required|integer|min:1',
-            'vaccination_date' => 'required|date',
             'batch_number' => 'required|string|max:100',
+            'vaccination_date' => 'required|date',
             'administered_by' => 'required|string|max:255',
-            'side_effects' => 'nullable|string|max:1000',
             'notes' => 'nullable|string|max:1000',
-            'certificate' => 'nullable|file|mimes:pdf,jpg,png|max:2048',
         ]);
         
-        // Validate dose number
-        $previousRecordsCount = VaccinationRecord::whereHas('appointment', function ($query) use ($appointment) {
-            $query->where('patient_id', $appointment->patient_id)
-                ->where('vaccine_id', $appointment->vaccine_id);
-        })->count();
+        $existingRecord = VaccinationRecord::where('appointment_id', $appointment->id)->first();
         
-        if ($validated['dose_number'] !== $previousRecordsCount + 1) {
-            return redirect()->back()->with('error', 'Invalid dose number. Expected dose ' . ($previousRecordsCount + 1));
+        if ($existingRecord) {
+            $existingRecord->update([
+                'vaccine_name' => $request->vaccine_name,
+                'dose_number' => $request->dose_number,
+                'batch_number' => $request->batch_number,
+                'vaccination_date' => $request->vaccination_date,
+                'administered_by' => $request->administered_by,
+                'notes' => $request->notes,
+            ]);
+        } else {
+            VaccinationRecord::create([
+                'appointment_id' => $appointment->id,
+                'vaccine_name' => $request->vaccine_name,
+                'dose_number' => $request->dose_number,
+                'batch_number' => $request->batch_number,
+                'vaccination_date' => $request->vaccination_date,
+                'administered_by' => $request->administered_by,
+                'notes' => $request->notes,
+            ]);
         }
         
-        $certificatePath = null;
-        if ($request->hasFile('certificate')) {
-            $certificatePath = $request->file('certificate')->store('vaccination_certificates', 'public');
-        }
-        
-        VaccinationRecord::create([
-            'appointment_id' => $appointment->id,
-            'dose_number' => $validated['dose_number'],
-            'vaccination_date' => $validated['vaccination_date'],
-            'batch_number' => $validated['batch_number'],
-            'administered_by' => $validated['administered_by'],
-            'side_effects' => $validated['side_effects'],
-            'notes' => $validated['notes'],
-            'certificate_path' => $certificatePath,
-        ]);
-        
-        // Update appointment status
         $appointment->update(['status' => 'completed']);
         
-        // Update vaccine inventory
         if ($appointment->vaccine_id) {
             $vaccinePivot = $hospital->vaccines()->where('vaccine_id', $appointment->vaccine_id)->first();
             if ($vaccinePivot && $vaccinePivot->pivot->available_quantity > 0) {
@@ -924,65 +764,7 @@ class HospitalController extends Controller
             }
         }
         
-        // Send notification to patient
-        // Implement notification system
-        
-        return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination record created successfully.');
-    }
-    
-    public function editVaccinationRecord(VaccinationRecord $record)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        if ($record->appointment->hospital_id !== $hospital->id) {
-            abort(403, 'Unauthorized action.');
-        }
-        
-        return view('hospital.vaccination-records.edit', compact('record', 'hospital'));
-    }
-    
-    public function updateVaccinationRecord(Request $request, VaccinationRecord $record)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        if ($record->appointment->hospital_id !== $hospital->id) {
-            abort(403, 'Unauthorized action.');
-        }
-        
-        $validated = $request->validate([
-            'dose_number' => 'required|integer|min:1',
-            'vaccination_date' => 'required|date',
-            'batch_number' => 'required|string|max:100',
-            'administered_by' => 'required|string|max:255',
-            'side_effects' => 'nullable|string|max:1000',
-            'notes' => 'nullable|string|max:1000',
-            'certificate' => 'nullable|file|mimes:pdf,jpg,png|max:2048',
-        ]);
-        
-        $updateData = [
-            'dose_number' => $validated['dose_number'],
-            'vaccination_date' => $validated['vaccination_date'],
-            'batch_number' => $validated['batch_number'],
-            'administered_by' => $validated['administered_by'],
-            'side_effects' => $validated['side_effects'],
-            'notes' => $validated['notes'],
-        ];
-        
-        if ($request->hasFile('certificate')) {
-            // Delete old certificate
-            if ($record->certificate_path) {
-                Storage::disk('public')->delete($record->certificate_path);
-            }
-            
-            $certificatePath = $request->file('certificate')->store('vaccination_certificates', 'public');
-            $updateData['certificate_path'] = $certificatePath;
-        }
-        
-        $record->update($updateData);
-        
-        return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination record updated successfully.');
+        return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination status updated successfully.');
     }
     
     public function downloadVaccinationCertificate(VaccinationRecord $record)
@@ -1020,17 +802,15 @@ class HospitalController extends Controller
             $query->whereDate('vaccination_date', '<=', $request->date_to);
         }
         
-        if ($request->has('vaccine_id') && $request->vaccine_id) {
-            $query->whereHas('appointment', function ($q) use ($request) {
-                $q->where('vaccine_id', $request->vaccine_id);
-            });
+        if ($request->has('vaccine_name') && $request->vaccine_name) {
+            $query->where('vaccine_name', 'like', "%{$request->vaccine_name}%");
         }
         
-        $vaccinations = $query->get();
+        $vaccinationRecords = $query->get();
         
         $data = [
             'hospital' => $hospital,
-            'vaccinations' => $vaccinations,
+            'vaccinationRecords' => $vaccinationRecords,
             'date_from' => $request->date_from,
             'date_to' => $request->date_to,
             'generated_at' => now(),
@@ -1078,7 +858,6 @@ class HospitalController extends Controller
             'price' => 'nullable|numeric|min:0',
         ]);
         
-        // Check if vaccine already in inventory
         if ($hospital->vaccines()->where('vaccine_id', $request->vaccine_id)->exists()) {
             return redirect()->back()->with('error', 'Vaccine already exists in inventory.');
         }
@@ -1129,9 +908,6 @@ class HospitalController extends Controller
             'available_quantity' => $newAvailable,
         ]);
         
-        // Log stock adjustment
-        // You can create a StockAdjustment model to track changes
-        
         return redirect()->back()->with('success', 'Vaccine stock updated successfully.');
     }
     
@@ -1140,7 +916,6 @@ class HospitalController extends Controller
         $user = Auth::user();
         $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
         
-        // Check if vaccine has pending appointments
         $pendingAppointments = $hospital->appointments()
             ->where('vaccine_id', $vaccine->id)
             ->where('status', 'approved')
@@ -1236,5 +1011,137 @@ class HospitalController extends Controller
             'testResultsStats',
             'vaccineStats'
         ));
+    }
+    
+    // ============ HELPER METHODS ============
+    public function pendingAppointments(Request $request)
+    {
+        $user = Auth::user();
+        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+        
+        $query = $hospital->appointments()
+            ->with(['patient', 'vaccine'])
+            ->where('status', 'pending');
+        
+        if ($request->has('type') && $request->type) {
+            $query->where('type', $request->type);
+        }
+        
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+        
+        $appointments = $query->orderBy('appointment_date', 'asc')
+            ->orderBy('appointment_time', 'asc')
+            ->paginate(20);
+        
+        return view('hospital.appointments.pending', compact('appointments', 'hospital'));
+    }
+    
+    public function approvedAppointments(Request $request)
+    {
+        $user = Auth::user();
+        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+        
+        $query = $hospital->appointments()
+            ->with(['patient', 'vaccine'])
+            ->where('status', 'approved');
+        
+        if ($request->has('type') && $request->type) {
+            $query->where('type', $request->type);
+        }
+        
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+        
+        $appointments = $query->orderBy('appointment_date', 'asc')
+            ->orderBy('appointment_time', 'asc')
+            ->paginate(20);
+        
+        return view('hospital.appointments.approved', compact('appointments', 'hospital'));
+    }
+    
+    public function completedAppointments(Request $request)
+    {
+        $user = Auth::user();
+        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+        
+        $query = $hospital->appointments()
+            ->with(['patient', 'vaccine'])
+            ->where('status', 'completed');
+        
+        if ($request->has('type') && $request->type) {
+            $query->where('type', $request->type);
+        }
+        
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+        
+        $appointments = $query->orderBy('appointment_date', 'desc')
+            ->orderBy('appointment_time', 'desc')
+            ->paginate(20);
+        
+        return view('hospital.appointments.completed', compact('appointments', 'hospital'));
+    }
+    
+    public function cancelledAppointments(Request $request)
+    {
+        $user = Auth::user();
+        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+        
+        $query = $hospital->appointments()
+            ->with(['patient', 'vaccine'])
+            ->where('status', 'cancelled');
+        
+        if ($request->has('type') && $request->type) {
+            $query->where('type', $request->type);
+        }
+        
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->whereHas('patient', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+        
+        $appointments = $query->orderBy('appointment_date', 'desc')
+            ->orderBy('appointment_time', 'desc')
+            ->paginate(20);
+        
+        return view('hospital.appointments.cancelled', compact('appointments', 'hospital'));
+    }
+    
+    public function todayAppointments()
+    {
+        $user = Auth::user();
+        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+        
+        $appointments = $hospital->appointments()
+            ->with(['patient', 'vaccine'])
+            ->whereDate('appointment_date', today())
+            ->where('status', 'approved')
+            ->orderBy('appointment_time')
+            ->get();
+        
+        return view('hospital.appointments.today', compact('appointments', 'hospital'));
     }
 }

@@ -448,7 +448,7 @@ class AdminController extends Controller
             'phone' => 'required|string|max:15',
         ]);
         
-        $user->update($validated);
+        User::where('id', $user->id)->update($validated);
         
         return redirect()->route('admin.profile')
             ->with('success', 'Profile updated successfully.');
