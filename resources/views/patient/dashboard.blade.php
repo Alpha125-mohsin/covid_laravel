@@ -48,7 +48,7 @@
                                 <span class="info-box-icon"><i class="fas fa-syringe"></i></span>
                                 <div class="info-box-content">
                                     <span class="info-box-text">Vaccine Doses</span>
-                                    <span class="info-box-number">{{ $stats['total_vaccine_doses'] }}</span>
+                                    <span class="info-box-number">{{ $stats['total_vaccine_doses'] ?? 0 }}</span>
                                 </div>
                             </div>
                         </div>
