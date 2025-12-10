@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Carbon\Carbon;
 
 class User extends Authenticatable
 {
@@ -29,8 +30,12 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    // Add date casting
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'dob' => 'date',  // This casts dob to Carbon instance
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
     ];
 
     // ============ HELPER METHODS ============
@@ -85,6 +90,64 @@ class User extends Authenticatable
             'hospital' => 'Hospital Staff',
             'admin' => 'Administrator',
             default => ucfirst($this->role),
+        };
+    }
+
+    // ============ ACCESSORS ============
+    
+    /**
+     * Get user's age
+     */
+    public function getAgeAttribute()
+    {
+        if (!$this->dob) {
+            return null;
+        }
+        
+        return Carbon::parse($this->dob)->age;
+    }
+    
+    /**
+     * Get formatted date of birth
+     */
+    public function getFormattedDobAttribute()
+    {
+        if (!$this->dob) {
+            return 'Not provided';
+        }
+        
+        return $this->dob->format('d M, Y');
+    }
+    
+    /**
+     * Get full address
+     */
+    public function getFullAddressAttribute()
+    {
+        $parts = [];
+        
+        if ($this->address) $parts[] = $this->address;
+        if ($this->city) $parts[] = $this->city;
+        if ($this->state) $parts[] = $this->state;
+        if ($this->pincode) $parts[] = $this->pincode;
+        
+        return implode(', ', $parts);
+    }
+    
+    /**
+     * Get gender label
+     */
+    public function getGenderLabelAttribute()
+    {
+        if (!$this->gender) {
+            return 'Not specified';
+        }
+        
+        return match($this->gender) {
+            'male' => 'Male',
+            'female' => 'Female',
+            'other' => 'Other',
+            default => ucfirst($this->gender),
         };
     }
 
@@ -184,69 +247,5 @@ class User extends Authenticatable
     public function scopeAdmins($query)
     {
         return $query->where('role', 'admin');
-    }
-    
-    // ============ ACCESSORS ============
-    
-    /**
-     * Get user's age
-     */
-    public function getAgeAttribute()
-    {
-        if (!$this->dob) {
-            return null;
-        }
-        
-        return \Carbon\Carbon::parse($this->dob)->age;
-    }
-    
-    /**
-     * Get full address
-     */
-    public function getFullAddressAttribute()
-    {
-        $parts = [];
-        
-        if ($this->address) $parts[] = $this->address;
-        if ($this->city) $parts[] = $this->city;
-        if ($this->state) $parts[] = $this->state;
-        if ($this->pincode) $parts[] = $this->pincode;
-        
-        return implode(', ', $parts);
-    }
-    
-    /**
-     * Get upcoming appointments
-     */
-    public function getUpcomingAppointmentsAttribute()
-    {
-        return $this->appointments()
-            ->where('status', 'approved')
-            ->whereDate('appointment_date', '>=', today())
-            ->orderBy('appointment_date')
-            ->orderBy('appointment_time')
-            ->get();
-    }
-    
-    /**
-     * Get recent test results
-     */
-    public function getRecentTestResultsAttribute()
-    {
-        return $this->testResults()
-            ->orderBy('test_date', 'desc')
-            ->limit(5)
-            ->get();
-    }
-    
-    /**
-     * Get recent vaccination records
-     */
-    public function getRecentVaccinationRecordsAttribute()
-    {
-        return $this->vaccinationRecords()
-            ->orderBy('vaccination_date', 'desc')
-            ->limit(5)
-            ->get();
     }
 }

@@ -46,7 +46,7 @@
                     
                     <div class="info-item mb-3">
                         <strong><i class="fas fa-birthday-cake me-2 text-primary"></i> Date of Birth:</strong>
-                        <p class="mb-0">{{ $user->dob ? $user->dob->format('d M, Y') : 'Not provided' }}</p>
+                        <p class="mb-0">{{ $user->formatted_dob }}</p>
                         @if($user->dob)
                             <small class="text-muted">Age: {{ $user->dob->age }} years</small>
                         @endif

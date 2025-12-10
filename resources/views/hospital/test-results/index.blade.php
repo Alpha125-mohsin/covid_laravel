@@ -54,9 +54,9 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse($appointments as $appointment)
+                                @forelse($testResults as $appointment)
                                     <tr>
-                                        <td>{{ $loop->iteration + (($appointments->currentPage() - 1) * $appointments->perPage()) }}</td>
+                                        <td>{{ $loop->iteration + (($testResults->currentPage() - 1) * $testResults->perPage()) }}</td>
                                         <td>
                                             <div class="d-flex align-items-center">
                                                 <div class="mr-3">
@@ -142,9 +142,9 @@
                         </table>
                     </div>
                     
-                    @if($appointments->hasPages())
+                    @if($testResults->hasPages())
                         <div class="d-flex justify-content-center mt-3">
-                            {{ $appointments->withQueryString()->links() }}
+                            {{ $testResults->withQueryString()->links() }}
                         </div>
                     @endif
                 </div>
