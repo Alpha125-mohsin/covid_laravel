@@ -157,6 +157,54 @@ class PatientController extends Controller
                 ->count(),
         ]);
     }
+    // Alternative enhanced search method with services
+
+    /**
+     * Enhanced Hospital Search with Services
+     */
+    public function searchHospitalsEnhanced(Request $request)
+    {
+        $query = Hospital::where('status', 'approved')
+            ->with(['services', 'availableVaccines']);
+
+        // City filter
+        if ($request->filled('city')) {
+            $query->where('city', 'like', '%' . $request->city . '%');
+        }
+
+        // Hospital name filter
+        if ($request->filled('hospital_name')) {
+            $query->where('hospital_name', 'like', '%' . $request->hospital_name . '%');
+        }
+
+        // State filter
+        if ($request->filled('state')) {
+            $query->where('state', 'like', '%' . $request->state . '%');
+        }
+
+        // Service type filter
+        if ($request->filled('service_type')) {
+            if ($request->service_type == 'test') {
+                $query->whereHas('services', function ($q) {
+                    $q->where('name', 'COVID-19 Test')->where('is_available', true);
+                });
+            } elseif ($request->service_type == 'vaccination') {
+                $query->where(function ($q) {
+                    $q->whereHas('services', function ($sq) {
+                        $sq->where('name', 'Vaccination')->where('is_available', true);
+                    })->orWhereHas('availableVaccines');
+                });
+            }
+        }
+
+        $hospitals = $query->paginate(12);
+        $cities = Hospital::where('status', 'approved')
+            ->distinct('city')
+            ->pluck('city')
+            ->sort();
+
+        return view('patient.hospitals.search', compact('hospitals', 'cities'));
+    }
     public function storeAppointment(Request $request)
     {
         $validated = $request->validate([

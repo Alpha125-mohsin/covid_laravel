@@ -39,14 +39,14 @@ class Hospital extends Model
     public function vaccines()
     {
         return $this->belongsToMany(Vaccine::class, 'hospital_vaccine')
-                    ->withPivot(['quantity', 'available_quantity', 'price'])
-                    ->withTimestamps();
+            ->withPivot(['quantity', 'available_quantity', 'price'])
+            ->withTimestamps();
     }
 
     public function availableVaccines()
     {
         return $this->vaccines()
-                    ->wherePivot('available_quantity', '>', 0);
+            ->wherePivot('available_quantity', '>', 0);
     }
 
     public function testResults()
@@ -60,7 +60,41 @@ class Hospital extends Model
             'id' // Local key on appointments table
         );
     }
+    // app/Models/Hospital.php - Add these methods to the existing model
 
+    public function services()
+    {
+        return $this->belongsToMany(Service::class, 'hospital_service')
+            ->withPivot(['is_available', 'price', 'daily_capacity', 'opening_time', 'closing_time', 'schedule'])
+            ->withTimestamps();
+    }
+
+    public function availableServices()
+    {
+        return $this->services()->wherePivot('is_available', true);
+    }
+
+    public function hasService($serviceName)
+    {
+        return $this->availableServices()
+            ->where('name', $serviceName)
+            ->exists();
+    }
+
+    public function getServiceAvailability($serviceName)
+    {
+        return $this->services()
+            ->where('name', $serviceName)
+            ->wherePivot('is_available', true)
+            ->first();
+    }
+
+    public function scopeWithService($query, $serviceName)
+    {
+        return $query->whereHas('services', function ($q) use ($serviceName) {
+            $q->where('name', $serviceName)->where('is_available', true);
+        });
+    }
     public function vaccinationRecords()
     {
         return $this->hasManyThrough(
