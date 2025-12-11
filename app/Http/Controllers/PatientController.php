@@ -59,31 +59,60 @@ class PatientController extends Controller
      */
     public function searchHospitals(Request $request)
     {
-        $query = Hospital::where('status', 'approved');
+        try {
+            // Start query with approved hospitals only
+            $query = Hospital::where('status', 'approved')->with('vaccines');
 
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('hospital_name', 'like', "%{$search}%")
-                    ->orWhere('city', 'like', "%{$search}%")
-                    ->orWhere('state', 'like', "%{$search}%");
-            });
+            // Apply city filter
+            if ($request->filled('city') && $request->city != 'Enter city name') {
+                $query->where('city', 'like', '%' . trim($request->city) . '%');
+            }
+
+            // Apply hospital name filter
+            if ($request->filled('search') && $request->search != 'Search hospital name') {
+                $query->where('hospital_name', 'like', '%' . trim($request->search) . '%');
+            }
+
+            // Apply state filter
+            if ($request->filled('state') && $request->state != 'Enter state') {
+                $query->where('state', 'like', '%' . trim($request->state) . '%');
+            }
+
+            // Apply service type filter
+            if ($request->filled('service_type') && $request->service_type != '' && $request->service_type != 'All Services') {
+                if ($request->service_type == 'vaccination') {
+                    // Filter hospitals that have vaccines available
+                    $query->whereHas('availableVaccines');
+                } elseif ($request->service_type == 'test') {
+                    // For test, we assume all approved hospitals can do tests
+                    // You might want to add a specific field for test availability
+                    // $query->where('offers_testing', true);
+                }
+            }
+
+            // Get distinct cities for dropdown
+            $cities = Hospital::where('status', 'approved')
+                ->distinct('city')
+                ->orderBy('city')
+                ->pluck('city');
+
+            // Execute query
+            $hospitals = $query->paginate(12);
+
+            // Debug info
+            if (app()->environment('local')) {
+                \Log::info('Hospital Search', [
+                    'filters' => $request->all(),
+                    'results' => $hospitals->count(),
+                    'query' => $query->toSql()
+                ]);
+            }
+
+            return view('patient.hospitals.search', compact('hospitals', 'cities'));
+        } catch (\Exception $e) {
+            \Log::error('Hospital search error: ' . $e->getMessage());
+            return back()->with('error', 'Error searching hospitals. Please try again.');
         }
-
-        if ($request->has('city')) {
-            $query->where('city', $request->city);
-        }
-
-        $hospitals = $query->withCount(['appointments' => function ($q) {
-            $q->whereDate('appointment_date', '>=', today());
-        }])->paginate(12);
-
-        $cities = Hospital::where('status', 'approved')
-            ->distinct('city')
-            ->pluck('city')
-            ->sort();
-
-        return view('patient.hospitals.search', compact('hospitals', 'cities'));
     }
 
     /**
@@ -115,6 +144,19 @@ class PatientController extends Controller
     /**
      * Store Appointment
      */
+
+
+    public function checkHospitalAvailability(Hospital $hospital)
+    {
+        return response()->json([
+            'available_for_test' => true, // Or check from database
+            'available_for_vaccination' => $hospital->availableVaccines()->count() > 0,
+            'available_slots_today' => $hospital->appointments()
+                ->whereDate('appointment_date', today())
+                ->whereIn('status', ['pending', 'approved'])
+                ->count(),
+        ]);
+    }
     public function storeAppointment(Request $request)
     {
         $validated = $request->validate([
@@ -422,7 +464,7 @@ class PatientController extends Controller
     /**
      * View Profile
      */
-      public function profile()
+    public function profile()
     {
         /** @var User $user */
         $user = Auth::user();
@@ -443,7 +485,7 @@ class PatientController extends Controller
     /**
      * Edit Profile Form
      */
-     public function editProfile()
+    public function editProfile()
     {
         $user = Auth::user();
         return view('patient.profile.edit', compact('user'));
@@ -452,7 +494,7 @@ class PatientController extends Controller
     /**
      * Update Profile
      */
-     public function updateProfile(Request $request)
+    public function updateProfile(Request $request)
     {
         /** @var User $user */
         $user = Auth::user();
@@ -479,7 +521,7 @@ class PatientController extends Controller
     /**
      * Delete Account
      */
-     public function deleteAccount(Request $request)
+    public function deleteAccount(Request $request)
     {
         $request->validate([
             'password' => 'required|current_password',
