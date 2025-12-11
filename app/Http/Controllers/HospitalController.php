@@ -645,128 +645,271 @@ class HospitalController extends Controller
     }
     
     // ============ VACCINATION MANAGEMENT ============
-    public function vaccinations(Request $request)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        // Get approved vaccination appointments without records
-        $pendingVaccinationAppointments = Appointment::where('hospital_id', $hospital->id)
-            ->where('type', 'vaccination')
-            ->where('status', 'approved')
-            ->whereDoesntHave('vaccinationRecord')
-            ->with(['patient', 'vaccine'])
-            ->orderBy('appointment_date', 'asc')
-            ->orderBy('appointment_time', 'asc')
-            ->get();
-        
-        // Get completed vaccination records
-        $query = VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
-            $query->where('hospital_id', $hospital->id);
+    // ============ VACCINATION MANAGEMENT ============
+// ============ VACCINATION MANAGEMENT ============
+public function vaccinations(Request $request)
+{
+    $user = Auth::user();
+    $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+    
+    // Get ALL vaccination appointments for this hospital
+    $allVaccinationAppointments = Appointment::where('hospital_id', $hospital->id)
+        ->where('type', 'vaccination')
+        ->with(['patient', 'vaccine', 'vaccinationRecord'])
+        ->orderBy('appointment_date', 'desc')
+        ->orderBy('appointment_time', 'desc')
+        ->get();
+    
+    // Separate into pending and completed
+    $pendingVaccinationAppointments = $allVaccinationAppointments
+        ->filter(function($appointment) {
+            return $appointment->status == 'approved' && !$appointment->vaccinationRecord;
+        });
+    
+    $completedVaccinationRecords = $allVaccinationAppointments
+        ->filter(function($appointment) {
+            return $appointment->vaccinationRecord;
         })
-        ->with(['appointment.patient', 'appointment.vaccine'])
-        ->orderBy('vaccination_date', 'desc');
-        
-        if ($request->has('vaccine_name') && $request->vaccine_name) {
-            $query->where('vaccine_name', 'like', "%{$request->vaccine_name}%");
-        }
-        
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('vaccination_date', '>=', $request->date_from);
-        }
-        
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('vaccination_date', '<=', $request->date_to);
-        }
-        
-        if ($request->has('search')) {
-            $search = $request->search;
-            $query->whereHas('appointment.patient', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-        
-        $vaccinationRecords = $query->paginate(20);
-        
-        $stats = [
-            'pending' => $pendingVaccinationAppointments->count(),
-            'completed' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
-                $query->where('hospital_id', $hospital->id);
-            })->count(),
-            'first_dose' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
-                $query->where('hospital_id', $hospital->id);
-            })->where('dose_number', 1)->count(),
-            'second_dose' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
-                $query->where('hospital_id', $hospital->id);
-            })->where('dose_number', 2)->count(),
-            'booster' => VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
-                $query->where('hospital_id', $hospital->id);
-            })->where('dose_number', '>', 2)->count(),
-        ];
-        
-        return view('hospital.vaccinations.index', compact('vaccinationRecords', 'pendingVaccinationAppointments', 'stats', 'hospital'));
+        ->map(function($appointment) {
+            return $appointment->vaccinationRecord;
+        });
+    
+    // For pagination of completed records
+    $query = VaccinationRecord::whereHas('appointment', function ($query) use ($hospital) {
+        $query->where('hospital_id', $hospital->id);
+    })
+    ->with(['appointment.patient', 'appointment.vaccine'])
+    ->orderBy('vaccination_date', 'desc');
+    
+    // Apply filters if any
+    if ($request->has('vaccine_name') && $request->vaccine_name) {
+        $query->where('vaccine_name', 'like', "%{$request->vaccine_name}%");
     }
+    
+    if ($request->has('date_from') && $request->date_from) {
+        $query->whereDate('vaccination_date', '>=', $request->date_from);
+    }
+    
+    if ($request->has('date_to') && $request->date_to) {
+        $query->whereDate('vaccination_date', '<=', $request->date_to);
+    }
+    
+    if ($request->has('search')) {
+        $search = $request->search;
+        $query->whereHas('appointment.patient', function ($q) use ($search) {
+            $q->where('name', 'like', "%{$search}%")
+              ->orWhere('email', 'like', "%{$search}%");
+        });
+    }
+    
+    $vaccinationRecords = $query->paginate(20);
+    
+    // Calculate statistics
+    $stats = [
+        'pending_vaccinations' => $pendingVaccinationAppointments->count(),
+        'completed_vaccinations' => $completedVaccinationRecords->count(),
+        'first_dose' => $completedVaccinationRecords->where('dose_number', 1)->count(),
+        'second_dose' => $completedVaccinationRecords->where('dose_number', 2)->count(),
+        'booster' => $completedVaccinationRecords->where('dose_number', '>', 2)->count(),
+    ];
+    
+    return view('hospital.vaccinations.index', compact(
+        'allVaccinationAppointments',
+        'pendingVaccinationAppointments', 
+        'vaccinationRecords', 
+        'stats', 
+        'hospital'
+    ));
+}
     
     public function updateVaccination(Request $request, Appointment $appointment)
-    {
-        $user = Auth::user();
-        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
-        
-        if ($appointment->hospital_id !== $hospital->id) {
-            abort(403, 'Unauthorized action.');
-        }
-        
-        if ($appointment->type !== 'vaccination') {
-            return redirect()->back()->with('error', 'This appointment is not for vaccination.');
-        }
-        
-        $request->validate([
-            'vaccine_name' => 'required|string|max:255',
-            'dose_number' => 'required|integer|min:1',
-            'batch_number' => 'required|string|max:100',
-            'vaccination_date' => 'required|date',
-            'administered_by' => 'required|string|max:255',
-            'notes' => 'nullable|string|max:1000',
-        ]);
-        
-        $existingRecord = VaccinationRecord::where('appointment_id', $appointment->id)->first();
-        
-        if ($existingRecord) {
-            $existingRecord->update([
-                'vaccine_name' => $request->vaccine_name,
-                'dose_number' => $request->dose_number,
-                'batch_number' => $request->batch_number,
-                'vaccination_date' => $request->vaccination_date,
-                'administered_by' => $request->administered_by,
-                'notes' => $request->notes,
-            ]);
-        } else {
-            VaccinationRecord::create([
-                'appointment_id' => $appointment->id,
-                'vaccine_name' => $request->vaccine_name,
-                'dose_number' => $request->dose_number,
-                'batch_number' => $request->batch_number,
-                'vaccination_date' => $request->vaccination_date,
-                'administered_by' => $request->administered_by,
-                'notes' => $request->notes,
-            ]);
-        }
-        
-        $appointment->update(['status' => 'completed']);
-        
-        if ($appointment->vaccine_id) {
-            $vaccinePivot = $hospital->vaccines()->where('vaccine_id', $appointment->vaccine_id)->first();
-            if ($vaccinePivot && $vaccinePivot->pivot->available_quantity > 0) {
-                $hospital->vaccines()->updateExistingPivot($appointment->vaccine_id, [
-                    'available_quantity' => $vaccinePivot->pivot->available_quantity - 1
-                ]);
-            }
-        }
-        
-        return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination status updated successfully.');
+{
+    $user = Auth::user();
+    $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+    
+    if ($appointment->hospital_id !== $hospital->id) {
+        abort(403, 'Unauthorized action.');
     }
     
+    if ($appointment->type !== 'vaccination') {
+        return redirect()->back()->with('error', 'This appointment is not for vaccination.');
+    }
+    
+    $request->validate([
+        'vaccine_name' => 'required|string|max:255',
+        'dose_number' => 'required|integer|min:1',
+        'batch_number' => 'required|string|max:100',
+        'vaccination_date' => 'required|date',
+        'administered_by' => 'required|string|max:255',
+        'notes' => 'nullable|string|max:1000',
+    ]);
+    
+    // Check if vaccination record already exists
+    $existingRecord = VaccinationRecord::where('appointment_id', $appointment->id)->first();
+    
+    if ($existingRecord) {
+        // Update existing record
+        $existingRecord->update([
+            'vaccine_name' => $request->vaccine_name,
+            'dose_number' => $request->dose_number,
+            'batch_number' => $request->batch_number,
+            'vaccination_date' => $request->vaccination_date,
+            'administered_by' => $request->administered_by,
+            'notes' => $request->notes,
+        ]);
+    } else {
+        // Create new record
+        VaccinationRecord::create([
+            'appointment_id' => $appointment->id,
+            'vaccine_name' => $request->vaccine_name,
+            'dose_number' => $request->dose_number,
+            'batch_number' => $request->batch_number,
+            'vaccination_date' => $request->vaccination_date,
+            'administered_by' => $request->administered_by,
+            'notes' => $request->notes,
+        ]);
+        
+        // Update appointment status to completed
+        $appointment->update(['status' => 'completed']);
+    }
+    
+    // Update vaccine inventory if vaccine is in hospital inventory
+    if ($appointment->vaccine_id) {
+        $vaccinePivot = $hospital->vaccines()->where('vaccine_id', $appointment->vaccine_id)->first();
+        if ($vaccinePivot && $vaccinePivot->pivot->available_quantity > 0) {
+            $hospital->vaccines()->updateExistingPivot($appointment->vaccine_id, [
+                'available_quantity' => $vaccinePivot->pivot->available_quantity - 1
+            ]);
+        }
+    }
+    
+    return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination status updated successfully.');
+}
+// ============ AUTO-GENERATE VACCINATION DATA ============
+public function autoGenerateVaccinationData()
+{
+    $user = Auth::user();
+    $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+    
+    // Check if we already have data
+    $existingVaccinationAppointments = Appointment::where('hospital_id', $hospital->id)
+        ->where('type', 'vaccination')
+        ->count();
+    
+    if ($existingVaccinationAppointments > 0) {
+        return redirect()->route('hospital.vaccinations')
+            ->with('info', 'Vaccination data already exists.');
+    }
+    
+    // Get or create a patient
+    $patient = User::where('role', 'patient')->first();
+    if (!$patient) {
+        $patient = User::create([
+            'name' => 'John Smith',
+            'email' => 'john@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'patient',
+            'phone' => '03001234567',
+            'address' => '123 Main Street',
+            'city' => 'Lahore',
+            'state' => 'Punjab',
+            'pincode' => '54000',
+        ]);
+    }
+    
+    // Create sample vaccines if not exist
+    $vaccines = [
+        ['name' => 'Pfizer-BioNTech', 'manufacturer' => 'Pfizer, Inc.'],
+        ['name' => 'Moderna', 'manufacturer' => 'ModernaTX, Inc.'],
+        ['name' => 'Johnson & Johnson', 'manufacturer' => 'Janssen'],
+        ['name' => 'Covishield', 'manufacturer' => 'Serum Institute'],
+        ['name' => 'Sinopharm', 'manufacturer' => 'Beijing Institute'],
+    ];
+    
+    foreach ($vaccines as $vaccineData) {
+        Vaccine::firstOrCreate(
+            ['name' => $vaccineData['name']],
+            ['manufacturer' => $vaccineData['manufacturer']]
+        );
+    }
+    
+    // Sample vaccine data for demo
+    $vaccineData = [
+        [
+            'type' => 'vaccination',
+            'status' => 'approved',
+            'has_record' => false,
+            'vaccine_name' => 'Pfizer-BioNTech',
+            'dose_number' => 1,
+            'date_offset' => 2, // 2 days from now
+        ],
+        [
+            'type' => 'vaccination',
+            'status' => 'completed',
+            'has_record' => true,
+            'vaccine_name' => 'Moderna',
+            'dose_number' => 2,
+            'date_offset' => -5, // 5 days ago
+        ],
+        [
+            'type' => 'vaccination',
+            'status' => 'completed',
+            'has_record' => true,
+            'vaccine_name' => 'Covishield',
+            'dose_number' => 1,
+            'date_offset' => -10, // 10 days ago
+        ],
+        [
+            'type' => 'vaccination',
+            'status' => 'approved',
+            'has_record' => false,
+            'vaccine_name' => 'Sinopharm',
+            'dose_number' => 1,
+            'date_offset' => 3, // 3 days from now
+        ],
+    ];
+    
+    foreach ($vaccineData as $data) {
+        // Create appointment
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'hospital_id' => $hospital->id,
+            'type' => $data['type'],
+            'appointment_date' => now()->addDays($data['date_offset'])->format('Y-m-d'),
+            'appointment_time' => rand(9, 16) . ':00',
+            'status' => $data['status'],
+            'reason' => 'Routine vaccination',
+        ]);
+        
+        // Create vaccination record if needed
+        if ($data['has_record']) {
+            VaccinationRecord::create([
+                'appointment_id' => $appointment->id,
+                'vaccine_name' => $data['vaccine_name'],
+                'dose_number' => $data['dose_number'],
+                'batch_number' => 'BATCH-' . rand(1000, 9999),
+                'vaccination_date' => now()->addDays($data['date_offset'])->format('Y-m-d'),
+                'administered_by' => 'Dr. ' . ['Ahmed', 'Khan', 'Smith', 'Johnson'][rand(0, 3)],
+                'notes' => 'Vaccination administered successfully. No side effects reported.',
+            ]);
+        }
+    }
+    
+    // Also add some to hospital inventory
+    $vaccineIds = Vaccine::pluck('id')->toArray();
+    foreach ($vaccineIds as $vaccineId) {
+        if (!$hospital->vaccines()->where('vaccine_id', $vaccineId)->exists()) {
+            $hospital->vaccines()->attach($vaccineId, [
+                'quantity' => rand(50, 200),
+                'available_quantity' => rand(20, 100),
+                'price' => rand(500, 2000),
+            ]);
+        }
+    }
+    
+    return redirect()->route('hospital.vaccinations')
+        ->with('success', 'Sample vaccination data generated successfully!');
+}
     public function downloadVaccinationCertificate(VaccinationRecord $record)
     {
         $user = Auth::user();
