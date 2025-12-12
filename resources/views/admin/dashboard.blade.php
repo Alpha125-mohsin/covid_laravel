@@ -7,7 +7,7 @@
 <div class="row">
     <!-- Stats Cards -->
     <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card stat-card-1">
+        <div class="card stat-card-1 " style="min-height: 170px;">
             <div class="card-body">
                 <div class="row align-items-center">
                     <div class="col-8">
@@ -26,7 +26,7 @@
     </div>
 
     <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card stat-card-2">
+        <div class="card stat-card-2" style="min-height: 170px;">
             <div class="card-body">
                 <div class="row align-items-center">
                     <div class="col-8">
@@ -46,7 +46,7 @@
     </div>
 
     <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card stat-card-3">
+        <div class="card stat-card-3" style="min-height: 170px;">
             <div class="card-body">
                 <div class="row align-items-center">
                     <div class="col-8">
@@ -66,7 +66,7 @@
     </div>
 
     <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card stat-card-4">
+        <div class="card stat-card-4" style="min-height: 170px;">
             <div class="card-body">
                 <div class="row align-items-center">
                     <div class="col-8">

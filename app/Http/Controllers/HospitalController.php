@@ -887,6 +887,57 @@ public function storeVaccinationRecord(Request $request, Appointment $appointmen
             ->with('error', 'Failed to record vaccination: ' . $e->getMessage());
     }
 }
+public function updateVaccinationRecord(Request $request, VaccinationRecord $vaccinationRecord)
+{
+    $user = Auth::user();
+    $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+
+    if ($vaccinationRecord->appointment->hospital_id !== $hospital->id) {
+        abort(403, 'Unauthorized action.');
+    }
+
+    $validated = $request->validate([
+        'vaccine_name' => 'required|string|max:255',
+        'dose_number' => 'required|integer|min:1',
+        'batch_number' => 'required|string|max:100',
+        'vaccination_date' => 'required|date',
+        'administered_by' => 'required|string|max:255',
+        'notes' => 'nullable|string|max:1000',
+    ]);
+
+    $vaccinationRecord->update($validated);
+
+    return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination record updated successfully.');
+}
+
+
+/**
+ * Show edit vaccination record form
+ */
+public function editVaccinationRecord(VaccinationRecord $vaccinationRecord)
+{
+    $user = Auth::user();
+    $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+    
+    // Check if the vaccination record belongs to this hospital
+    if ($vaccinationRecord->appointment->hospital_id !== $hospital->id) {
+        abort(403, 'Unauthorized action.');
+    }
+    
+    // Load appointment and patient data
+    $vaccinationRecord->load(['appointment', 'appointment.patient']);
+    
+    return view('hospital.vaccinations.edit', compact('vaccinationRecord', 'hospital'));
+}
+ public function approveAppointment(Request $request, Appointment $appointment)
+    {
+        $appointment->update([
+            'status' => 'approved',
+            'notes' => $request->input('notes') ?? 'Approved by admin'
+        ]);
+        
+        return redirect()->back()->with('success', 'Appointment approved successfully.');
+    }
 // ============ AUTO-GENERATE VACCINATION DATA ============
 public function autoGenerateVaccinationData()
 {

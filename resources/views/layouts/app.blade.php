@@ -389,11 +389,7 @@
                 </ul>
                 @else
                 <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('hospitals.search') }}">
-                            <i class="fas fa-hospital me-1"></i> Find Hospitals
-                        </a>
-                    </li>
+                    
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('login') }}">
                             <i class="fas fa-sign-in-alt me-1"></i> Login
@@ -507,14 +503,13 @@
                     <h5>Quick Links</h5>
                     <ul class="list-unstyled">
                         <li><a href="{{ route('home') }}" class="text-light">Home</a></li>
-                        <li><a href="{{ route('hospitals.search') }}" class="text-light">Find Hospitals</a></li>
-                        <li><a href="{{ route('login') }}" class="text-light">Login</a></li>
+                       <li><a href="{{ route('login') }}" class="text-light">Login</a></li>
                     </ul>
                 </div>
                 <div class="col-md-4">
                     <h5>Contact Us</h5>
                     <p><i class="fas fa-envelope me-2"></i> support@covidcaresystem.com</p>
-                    <p><i class="fas fa-phone me-2"></i> +91 1234567890</p>
+                    <p><i class="fas fa-phone me-2"></i> +92 1234567890</p>
                 </div>
             </div>
             <hr class="bg-light">
