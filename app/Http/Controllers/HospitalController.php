@@ -785,6 +785,108 @@ public function vaccinations(Request $request)
     
     return redirect()->route('hospital.vaccinations')->with('success', 'Vaccination status updated successfully.');
 }
+
+/**
+ * Store a newly created vaccination record in storage.
+ */
+public function storeVaccinationRecord(Request $request, Appointment $appointment)
+{
+    try {
+        $user = Auth::user();
+        $hospital = Hospital::where('user_id', $user->id)->firstOrFail();
+        
+        // Validate authorization
+        if ($appointment->hospital_id !== $hospital->id) {
+            abort(403, 'Unauthorized action.');
+        }
+        
+        // Validate appointment type
+        if ($appointment->type !== 'vaccination') {
+            return redirect()->back()->with('error', 'This appointment is not for vaccination.');
+        }
+        
+        // Validate appointment status
+        if ($appointment->status !== 'approved') {
+            return redirect()->back()->with('error', 'Only approved appointments can be vaccinated.');
+        }
+        
+        // Validate form data
+        $validated = $request->validate([
+            'vaccine_name' => 'required|string|max:255',
+            'dose_number' => 'required|integer|min:1',
+            'batch_number' => 'required|string|max:100',
+            'vaccination_date' => 'required|date|before_or_equal:today',
+            'administered_by' => 'required|string|max:255',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+        
+        \Log::info('Creating vaccination record for appointment:', [
+            'appointment_id' => $appointment->id,
+            'patient_id' => $appointment->patient_id,
+            'data' => $validated
+        ]);
+        
+        // Check if vaccination record already exists
+        $existingRecord = VaccinationRecord::where('appointment_id', $appointment->id)->first();
+        
+        if ($existingRecord) {
+            return redirect()->back()->with('error', 'Vaccination record already exists for this appointment.');
+        }
+        
+        // Create vaccination record
+        $vaccinationRecord = VaccinationRecord::create([
+            'appointment_id' => $appointment->id,
+            'patient_id' => $appointment->patient_id,
+            'vaccine_name' => $validated['vaccine_name'],
+            'dose_number' => $validated['dose_number'],
+            'batch_number' => $validated['batch_number'],
+            'vaccination_date' => $validated['vaccination_date'],
+            'administered_by' => $validated['administered_by'],
+            'notes' => $validated['notes'],
+        ]);
+        
+        \Log::info('Vaccination record created:', ['record_id' => $vaccinationRecord->id]);
+        
+        // Update appointment status to completed
+        $appointment->update([
+            'status' => 'completed',
+            'notes' => 'Vaccination administered on ' . $validated['vaccination_date']
+        ]);
+        
+        \Log::info('Appointment status updated to completed:', ['appointment_id' => $appointment->id]);
+        
+        // Update vaccine inventory if vaccine is in hospital inventory
+        if ($appointment->vaccine_id) {
+            $vaccinePivot = $hospital->vaccines()
+                ->where('vaccine_id', $appointment->vaccine_id)
+                ->first();
+                
+            if ($vaccinePivot && $vaccinePivot->pivot->available_quantity > 0) {
+                $newQuantity = $vaccinePivot->pivot->available_quantity - 1;
+                $hospital->vaccines()->updateExistingPivot($appointment->vaccine_id, [
+                    'available_quantity' => $newQuantity
+                ]);
+                
+                \Log::info('Vaccine inventory updated:', [
+                    'vaccine_id' => $appointment->vaccine_id,
+                    'old_quantity' => $vaccinePivot->pivot->available_quantity,
+                    'new_quantity' => $newQuantity
+                ]);
+            }
+        }
+        
+        return redirect()->route('hospital.vaccinations')
+            ->with('success', 'Vaccination recorded successfully!');
+            
+    } catch (\Exception $e) {
+        \Log::error('Error creating vaccination record: ' . $e->getMessage());
+        \Log::error($e->getTraceAsString());
+        
+        return redirect()->back()
+            ->withInput()
+            ->with('error', 'Failed to record vaccination: ' . $e->getMessage());
+    }
+}
 // ============ AUTO-GENERATE VACCINATION DATA ============
 public function autoGenerateVaccinationData()
 {
