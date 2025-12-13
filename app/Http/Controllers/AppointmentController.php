@@ -9,12 +9,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
+
 class AppointmentController extends Controller
 {
     public function create(Hospital $hospital)
     {
-        // Check if hospital is approved
-        if ($hospital->status !== 'approved') {
+        // Debug: Check hospital data
+        // dd($hospital->id, $hospital->hospital_name, $hospital->status);
+
+        // Check if hospital is approved (ignore case/whitespace)
+        if (strtolower(trim($hospital->status)) !== 'approved') {
             return redirect()->back()->with('error', 'This hospital is not approved for appointments.');
         }
 

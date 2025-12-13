@@ -96,7 +96,7 @@
                     @csrf
                     <input type="hidden" name="hospital_id" value="{{ $hospital->id }}">
 
-                    <div class="row">
+                    <div ca hreflass="row">
                         <!-- Appointment Type -->
                         <div class="col-md-6 mb-3">
                             <label for="type" class="form-label">

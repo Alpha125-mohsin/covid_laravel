@@ -18,6 +18,11 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class HospitalController extends Controller
 {
+     public function show($id)
+    {
+        $hospital = Hospital::findOrFail($id);
+        return view('patient.hospitals.show', compact('hospital'));
+    }
     // ============ DASHBOARD ============
     public function dashboard()
     {
@@ -1078,7 +1083,22 @@ public function autoGenerateVaccinationData()
         
         return response()->download(storage_path('app/public/' . $record->certificate_path));
     }
-    
+public function search(Request $request)
+{
+    $cities = \App\Models\Hospital::pluck('city')->unique()->sort()->toArray();
+
+    $query = \App\Models\Hospital::query();
+
+    if ($request->filled('city')) {
+        $query->where('city', $request->city);
+    }
+
+    // Use paginate instead of get()
+    $hospitals = $query->paginate(10); // 10 per page
+
+    return view('patient.hospitals.search', compact('hospitals', 'cities'));
+}
+
     public function generateVaccinationReport(Request $request)
     {
         $user = Auth::user();
