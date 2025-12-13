@@ -1,193 +1,119 @@
-@extends('layouts.admin')
+@extends('layouts.app')
 
 @section('content')
 <div class="container-fluid">
-    <div class="row">
+    <div class="row mb-4">
         <div class="col-md-12">
             <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5>Patient Management</h5>
-                    <div class="btn-group">
-                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#filterModal">
-                            <i class="fas fa-filter"></i> Filter
-                        </button>
-                        <a href="#" class="btn btn-success btn-sm">
-                            <i class="fas fa-download"></i> Export
-                        </a>
+                <div class="card-header">
+                    <!-- Change the header buttons -->
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0"><i class="fas fa-users"></i> Patients Management</h4>
+                        <div>
+                            <!-- Change this button -->
+                            <a href="{{ route('admin.patients.export') }}?{{ http_build_query(request()->query()) }}"
+                                class="btn btn-success">
+                                <i class="fas fa-download"></i> Export CSV
+                            </a>
+                        </div>
                     </div>
+
+                    <!-- Update the filter form JavaScript -->
+                    <script>
+                        function exportFilteredData() {
+                            // Get current filter parameters
+                            const form = document.getElementById('filterForm');
+                            const formData = new FormData(form);
+                            const params = new URLSearchParams(formData);
+
+                            // Redirect to export URL with current filters
+                            window.location.href = '{{ route("admin.patients.export") }}?' + params.toString();
+                        }
+                    </script>
                 </div>
+
                 <div class="card-body">
-                    @if(session('success'))
-                        <div class="alert alert-success alert-dismissible fade show">
-                            {{ session('success') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    @endif
+                    <!-- Include Filter -->
+                    @include('admin.patients.partials.filter')
 
-                    @if(session('error'))
-                        <div class="alert alert-danger alert-dismissible fade show">
-                            {{ session('error') }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    @endif
-
+                    <!-- Patients Table -->
                     <div class="table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-bordered table-striped table-hover">
                             <thead>
                                 <tr>
                                     <th>ID</th>
                                     <th>Name</th>
                                     <th>Email</th>
                                     <th>Phone</th>
-                                    <th>Address</th>
                                     <th>City</th>
-                                    <th>Registered On</th>
+                                    <th>State</th>
+                                    <th>Gender</th>
+                                    <th>Status</th>
+                                    <th>Registered</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($patients as $patient)
                                 <tr>
-                                    <td>#{{ $patient->id }}</td>
-                                    <td>
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-sm me-2">
-                                                <div class="avatar-title bg-light text-primary rounded-circle">
-                                                    @php
-                                                        // Simple initials
-                                                        $initials = '';
-                                                        $words = explode(' ', $patient->name);
-                                                        foreach ($words as $word) {
-                                                            if (!empty($word)) {
-                                                                $initials .= strtoupper($word[0]);
-                                                                if (strlen($initials) >= 2) break;
-                                                            }
-                                                        }
-                                                        echo $initials ?: 'U';
-                                                    @endphp
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <h6 class="mb-0">{{ $patient->name }}</h6>
-                                                <small class="text-muted">Patient</small>
-                                            </div>
-                                        </div>
-                                    </td>
+                                    <td>{{ $patient->id }}</td>
+                                    <td>{{ $patient->name }}</td>
                                     <td>{{ $patient->email }}</td>
-                                    <td>{{ $patient->phone ?? 'N/A' }}</td>
-                                    <td>{{ $patient->address ?? 'N/A' }}</td>
+                                    <td>{{ $patient->phone }}</td>
                                     <td>{{ $patient->city ?? 'N/A' }}</td>
-                                    <td>{{ $patient->created_at->format('d M Y') }}</td>
+                                    <td>{{ $patient->state ?? 'N/A' }}</td>
                                     <td>
-                                        <div class="btn-group btn-group-sm">
-                                            <!-- ✅ View Button -->
-                                            <a href="{{ route('admin.patients.show', $patient->id) }}" 
-                                               class="btn btn-info" title="View Details">
-                                                <i class="fas fa-eye"></i>
-                                            </a>
-                                            
-                                            <!-- ✅ Edit Button - FIXED -->
-                                            <a href="{{ route('admin.patients.edit', $patient->id) }}" 
-                                               class="btn btn-warning" title="Edit">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            
-                                            <!-- ✅ Delete Button -->
-                                            <form action="{{ route('admin.patients.destroy', $patient->id) }}" 
-                                                  method="POST" 
-                                                  class="d-inline"
-                                                  onsubmit="return confirm('Are you sure you want to delete this patient?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-danger" title="Delete">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </form>
-                                        </div>
+                                        <span class="badge bg-info">{{ ucfirst($patient->gender) }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ $patient->status == 'active' ? 'success' : 'warning' }}">
+                                            {{ ucfirst($patient->status) }}
+                                        </span>
+                                    </td>
+                                    <td>{{ $patient->created_at->format('Y-m-d') }}</td>
+                                    <td>
+                                        <a href="{{ route('admin.patients.show', $patient) }}" class="btn btn-sm btn-info">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="{{ route('admin.patients.edit', $patient) }}" class="btn btn-sm btn-warning">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <form action="{{ route('admin.patients.destroy', $patient) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="8" class="text-center">
-                                        <div class="py-4">
-                                            <i class="fas fa-users fa-3x text-muted mb-3"></i>
-                                            <h5>No Patients Found</h5>
-                                            <p class="text-muted">No patients have registered yet.</p>
-                                        </div>
-                                    </td>
+                                    <td colspan="10" class="text-center">No patients found</td>
                                 </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
-                    
+
                     <!-- Pagination -->
-                    @if($patients->hasPages())
-                    <div class="d-flex justify-content-between align-items-center mt-3">
-                        <div>
-                            Showing {{ $patients->firstItem() }} to {{ $patients->lastItem() }} of {{ $patients->total() }} patients
-                        </div>
-                        <div>
-                            {{ $patients->links() }}
-                        </div>
+                    <div class="d-flex justify-content-center mt-4">
+                        {{ $patients->links() }}
                     </div>
-                    @endif
+
+                    <!-- Summary -->
+                    <div class="mt-4 p-3 bg-light rounded">
+                        <h6>Summary</h6>
+                        <p>
+                            Total Patients: <strong>{{ $patients->total() }}</strong> |
+                            Showing: <strong>{{ $patients->count() }}</strong> |
+                            Active: <strong>{{ \App\Models\User::where('role', 'patient')->where('status', 'active')->count() }}</strong> |
+                            This Page: <strong>{{ $patients->currentPage() }}/{{ $patients->lastPage() }}</strong>
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-<!-- Filter Modal -->
-<div class="modal fade" id="filterModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form method="GET" action="{{ route('admin.patients') }}">
-                <div class="modal-header">
-                    <h5 class="modal-title">Filter Patients</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">City</label>
-                        <input type="text" name="city" class="form-control" placeholder="Enter city">
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Registered From</label>
-                            <input type="date" name="from_date" class="form-control">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Registered To</label>
-                            <input type="date" name="to_date" class="form-control">
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Apply Filter</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 @endsection
-
-@push('styles')
-<style>
-    .avatar-sm {
-        width: 36px;
-        height: 36px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .avatar-title {
-        font-size: 14px;
-        font-weight: 600;
-    }
-    .table td, .table th {
-        vertical-align: middle;
-    }
-</style>
-@endpush

@@ -30,14 +30,8 @@ class VaccinationRecord extends Model
     }
 
     // Access appointment's patient
-    public function patient()
-    {
-        return $this->appointment->patient ?? null;
-    }
+    
 
     // Access appointment's vaccine
-    public function vaccine()
-    {
-        return $this->appointment->vaccine ?? null;
-    }
+  
 }
