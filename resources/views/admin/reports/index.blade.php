@@ -11,7 +11,7 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('admin.reports.generate') }}" id="reportForm">
                         @csrf
-                        
+
                         <div class="row">
                             <!-- Report Type -->
                             <div class="col-md-4">
@@ -25,9 +25,10 @@
                                         <option value="tests">Test Results Report</option>
                                         <option value="vaccinations">Vaccination Report</option>
                                     </select>
+
                                 </div>
                             </div>
-                            
+
                             <!-- Period -->
                             <div class="col-md-4">
                                 <div class="form-group mb-4">
@@ -42,20 +43,20 @@
                                     </select>
                                 </div>
                             </div>
-                            
+
                             <!-- Export Format -->
                             <div class="col-md-4">
                                 <div class="form-group mb-4">
                                     <label for="export_format" class="form-label"><strong>Export Format</strong></label>
                                     <select name="export_format" id="export_format" class="form-control" required>
                                         <option value="view">View in Browser</option>
-                                        <option value="excel">Export as Excel (.xlsx)</option>
-                                        <option value="pdf">Export as PDF (.pdf)</option>
+                                        <option value="csv">Export as CSV (.csv)</option>
                                     </select>
+
                                 </div>
                             </div>
                         </div>
-                        
+
                         <!-- Generate Button -->
                         <div class="d-flex justify-content-center mt-4">
                             <button type="submit" class="btn btn-primary btn-lg px-5">
@@ -65,7 +66,7 @@
                     </form>
                 </div>
             </div>
-            
+
             <!-- Quick Stats -->
             <div class="row mt-4">
                 <div class="col-md-3">
@@ -107,21 +108,21 @@
 
 <!-- JavaScript for form handling -->
 <script>
-document.getElementById('reportForm').addEventListener('submit', function(e) {
-    const reportType = document.getElementById('report_type').value;
-    const period = document.getElementById('period').value;
-    const exportFormat = document.getElementById('export_format').value;
-    
-    if (!reportType || !period || !exportFormat) {
-        e.preventDefault();
-        alert('Please fill in all fields before generating the report.');
-        return false;
-    }
-    
-    // Show loading indicator
-    const submitBtn = this.querySelector('button[type="submit"]');
-    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
-    submitBtn.disabled = true;
-});
+    document.getElementById('reportForm').addEventListener('submit', function(e) {
+        const reportType = document.getElementById('report_type').value;
+        const period = document.getElementById('period').value;
+        const exportFormat = document.getElementById('export_format').value;
+
+        if (!reportType || !period || !exportFormat) {
+            e.preventDefault();
+            alert('Please fill in all fields before generating the report.');
+            return false;
+        }
+
+        // Show loading indicator
+        const submitBtn = this.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+        submitBtn.disabled = true;
+    });
 </script>
 @endsection

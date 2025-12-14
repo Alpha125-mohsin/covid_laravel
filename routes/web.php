@@ -297,3 +297,5 @@ Route::fallback(function () {
 // Route::post('/hospitals/{hospital}/approve', [AdminController::class, 'approveHospital'])->name('admin.hospitals.approve');
 // Route::post('/hospitals/{hospital}/reject', [AdminController::class, 'rejectHospital'])->name('admin.hospitals.reject');
 // Route::get('/hospitals/export', [AdminController::class, 'exportHospitals'])->name('admin.hospitals.export');
+Route::get('/admin/appointments/pending', [AppointmentController::class, 'pending'])
+    ->name('admin.appointments.pending');

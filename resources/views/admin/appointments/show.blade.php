@@ -9,9 +9,7 @@
             <div class="card">
                 <div class="card-header">
                     <h5>Appointment Details - #{{ $appointment->id }}</h5>
-                    <a href="{{ route('admin.appointments.pending') }}" class="btn btn-sm btn-secondary">
-                        <i class="fas fa-arrow-left"></i> Back to Pending
-                    </a>
+                   
                 </div>
                 <div class="card-body">
                     <div class="row">

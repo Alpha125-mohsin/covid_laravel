@@ -27,6 +27,18 @@ class AppointmentController extends Controller
         return view('patient.appointments.create', compact('hospital', 'availableVaccines'));
     }
 
+public function pending(Request $request)
+{
+    $appointments = Appointment::with(['patient', 'hospital'])
+        ->where('status', 'pending')
+        ->paginate(10); // ✅ important
+
+    $hospitals = Hospital::all();
+
+    return view('admin.appointments.pending', compact('appointments', 'hospitals'));
+}
+
+
     public function store(Request $request)
     {
         // Log the request for debugging

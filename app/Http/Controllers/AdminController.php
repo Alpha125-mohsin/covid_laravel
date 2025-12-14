@@ -13,11 +13,15 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Collection;
 use Carbon\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Facades\Response;
+use App\Exports\GenericExport;
+use Maatwebsite\Excel\Concerns\FromCollection;
+
 
 // Add Excel imports for v1.1.5
 use Maatwebsite\Excel\Facades\Excel;
-use Maatwebsite\Excel\Classes\LaravelExcelWorksheet;
-use Maatwebsite\Excel\Writers\LaravelExcelWriter;
+
 
 
 
@@ -81,6 +85,160 @@ public function exportReport(Request $request)
         
     })->export('xls');
 }
+
+
+public function generateReport(Request $request)
+{
+    $request->validate([
+        'report_type' => 'required',
+        'period' => 'required',
+        'export_format' => 'required',
+    ]);
+
+    $report_type = $request->report_type;
+    $period = $request->period;
+    $export_format = $request->export_format;
+
+    switch ($report_type) {
+        case 'patients':
+            $query = User::where('role', 'patient');
+            break;
+        case 'hospitals':
+            $query = Hospital::query();
+            break;
+        case 'appointments':
+            $query = Appointment::query();
+            break;
+        case 'tests':
+            // Redirect to the dedicated test report method
+            return $this->testResultsReport($request);
+        case 'vaccinations':
+            // Redirect to the dedicated vaccination report method
+            return $this->vaccinationReport($request);
+        default:
+            return back()->with('error', 'Invalid report type');
+    }
+
+    // Filter by period (for patients, hospitals, appointments)
+    switch ($period) {
+        case 'today':
+            $query->whereDate('created_at', today());
+            break;
+        case 'week':
+            $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
+            break;
+        case 'month':
+            $query->whereMonth('created_at', now()->month);
+            break;
+        case 'year':
+            $query->whereYear('created_at', now()->year);
+            break;
+        case 'all':
+            break;
+        default:
+            return back()->with('error', 'Invalid period selected');
+    }
+
+    $records = $query->get();
+
+    if ($export_format === 'view') {
+        return view('admin.reports.view', compact('records', 'report_type', 'period'));
+    } elseif ($export_format === 'csv') {
+    $filename = $report_type . '_report_' . now()->format('Y-m-d_H-i-s') . '.csv';
+    $headers = [
+        'Content-Type' => 'text/csv',
+        'Content-Disposition' => "attachment; filename=\"$filename\"",
+    ];
+
+    $callback = function() use ($records) {
+        $file = fopen('php://output', 'w');
+
+        if ($records->count() > 0) {
+            fputcsv($file, array_keys($records->first()->toArray()));
+        }
+
+        foreach ($records as $record) {
+            fputcsv($file, $record->toArray());
+        }
+
+        fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
+}
+
+}
+
+
+
+public function testResultsReport(Request $request)
+{
+    $request->validate([
+        'period' => 'required',
+        'export_format' => 'required',
+    ]);
+
+    $period = $request->period;
+    $export_format = $request->export_format;
+
+    $query = TestResult::query();
+
+    // Filter by period
+    switch ($period) {
+        case 'today':
+            $query->whereDate('created_at', today());
+            break;
+        case 'week':
+            $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
+            break;
+        case 'month':
+            $query->whereMonth('created_at', now()->month);
+            break;
+        case 'year':
+            $query->whereYear('created_at', now()->year);
+            break;
+        case 'all':
+            break;
+        default:
+            return back()->with('error', 'Invalid period selected');
+    }
+
+    $records = $query->get();
+
+    if ($export_format === 'view') {
+    return view('admin.reports.test-results', compact('records', 'period'));
+} elseif ($export_format === 'csv') {
+    $filename = 'test_results_report_' . now()->format('Y-m-d_H-i-s') . '.csv';
+    $headers = [
+        'Content-Type' => 'text/csv',
+        'Content-Disposition' => "attachment; filename=\"$filename\"",
+    ];
+
+    $callback = function() use ($records) {
+        $file = fopen('php://output', 'w');
+
+        // Add header row if there are records
+        if ($records->count() > 0) {
+            fputcsv($file, array_keys($records->first()->toArray()));
+        }
+
+        // Add all data rows
+        foreach ($records as $record) {
+            fputcsv($file, $record->toArray());
+        }
+
+        fclose($file);
+    };
+
+    return response()->stream($callback, 200, $headers);
+} else {
+    return back()->with('error', 'Invalid export format selected');
+}
+
+}
+
+
+
 
 /**
  * Get export data based on type
@@ -646,49 +804,7 @@ private function getLastColumn($count)
         return view('admin.reports.index');
     }
     
-    public function testResultsReport(Request $request)
-    {
-        $query = TestResult::with(['patient', 'appointment']);
-        
-        if ($request->has('date_from')) {
-            $query->whereDate('test_date', '>=', $request->date_from);
-        }
-        
-        if ($request->has('date_to')) {
-            $query->whereDate('test_date', '<=', $request->date_to);
-        }
-        
-        if ($request->has('result')) {
-            $query->where('result', $request->result);
-        }
-        
-        $testResults = $query->orderBy('test_date', 'desc')->paginate(20);
-        
-        return view('admin.reports.test-results', compact('testResults'));
-    }
-    
-    public function vaccinationReport(Request $request)
-    {
-        $query = VaccinationRecord::with(['appointment.patient', 'appointment.vaccine']);
-        
-        if ($request->has('date_from')) {
-            $query->whereDate('vaccination_date', '>=', $request->date_from);
-        }
-        
-        if ($request->has('date_to')) {
-            $query->whereDate('vaccination_date', '<=', $request->date_to);
-        }
-        
-        if ($request->has('vaccine_id')) {
-            $query->whereHas('appointment', function ($q) use ($request) {
-                $q->where('vaccine_id', $request->vaccine_id);
-            });
-        }
-        
-        $vaccinations = $query->orderBy('vaccination_date', 'desc')->paginate(20);
-        
-        return view('admin.reports.vaccination', compact('vaccinations'));
-    }
+  
     
     public function exportTestResults(Request $request)
     {
@@ -933,6 +1049,7 @@ public function exportHospitals(Request $request)
     }
 }
 
+
 /**
  * Store new hospital
  */
@@ -990,35 +1107,37 @@ public function storeHospital(Request $request)
  */
 
     // Add this method for generating reports
-public function generateReport(Request $request)
-{
-    $validated = $request->validate([
-        'report_type' => 'required|in:patients,hospitals,appointments,tests,vaccinations',
-        'period' => 'required|in:today,week,month,year,all',
-        'export_format' => 'required|in:view,excel,pdf',
-    ]);
 
-    // Calculate date range based on period
-    $dateRange = $this->getDateRange($validated['period']);
-    
-    // Generate report data based on type
-    $reportData = $this->getReportData($validated['report_type'], $dateRange);
-    
-    // Return based on format
-    if ($validated['export_format'] === 'excel') {
-        return $this->exportReportToExcel($validated['report_type'], $reportData);
-    } elseif ($validated['export_format'] === 'pdf') {
-        return $this->exportReportToPdf($validated['report_type'], $reportData);
-    } else {
-        // View in browser
-        return view('admin.reports.view', [
-            'report_type' => $validated['report_type'],
-            'report_data' => $reportData,
-            'period' => $validated['period'],
-            'date_range' => $dateRange,
-        ]);
-    }
+
+
+private function formatCsvRow($item, $type)
+{
+    return match ($type) {
+        'patients' => [
+            $item->id,
+            $item->name,
+            $item->email,
+            $item->created_at->format('Y-m-d'),
+        ],
+
+        'hospitals' => [
+            $item->id,
+            $item->hospital_name,
+            ucfirst($item->status),
+            $item->created_at->format('Y-m-d'),
+        ],
+
+        'appointments' => [
+            $item->id,
+            optional($item->patient)->name,
+            optional($item->hospital)->hospital_name,
+            ucfirst($item->type),
+            ucfirst($item->status),
+            $item->appointment_date,
+        ],
+    };
 }
+
 
 /**
  * Get date range based on period
