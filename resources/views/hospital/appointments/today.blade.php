@@ -1,4 +1,4 @@
-@extends('layouts.hospital')
+@extends('layouts.app')
 
 @section('title', "Today's Appointments")
 @section('page-title', "Today's Appointments")

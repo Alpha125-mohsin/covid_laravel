@@ -278,11 +278,11 @@
             .sidebar {
                 margin-bottom: 20px;
             }
-            
+
             .navbar-nav {
                 padding: 10px 0;
             }
-            
+
             .nav-link {
                 padding: 8px 12px !important;
             }
@@ -304,11 +304,11 @@
                 @auth
                 <ul class="navbar-nav me-auto">
                     @if(auth()->user()->role === 'admin')
-                        @include('layouts.nav.admin')
+                    @include('layouts.nav.admin')
                     @elseif(auth()->user()->role === 'hospital')
-                        @include('layouts.nav.hospital')
+                    @include('layouts.nav.hospital')
                     @elseif(auth()->user()->role === 'patient')
-                        @include('layouts.nav.patient')
+                    @include('layouts.nav.patient')
                     @endif
                 </ul>
                 <ul class="navbar-nav">
@@ -323,7 +323,9 @@
                             @endif
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="notificationsDropdown">
-                            <li><h6 class="dropdown-header">Notifications</h6></li>
+                            <li>
+                                <h6 class="dropdown-header">Notifications</h6>
+                            </li>
                             @forelse(auth()->user()->notifications->take(5) as $notification)
                             <li>
                                 <a class="dropdown-item {{ $notification->read_at ? '' : 'fw-bold' }}" href="#">
@@ -341,12 +343,14 @@
                             <li><a class="dropdown-item text-muted" href="#">No notifications</a></li>
                             @endforelse
                             @if(auth()->user()->notifications->count() > 5)
-                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
                             <li><a class="dropdown-item text-center text-primary" href="{{ route('notifications') }}">View All</a></li>
                             @endif
                         </ul>
                     </li>
-                    
+
                     <!-- User Profile -->
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
@@ -365,17 +369,11 @@
                                     <i class="fas fa-user me-2"></i> Profile
                                 </a>
                             </li>
+
+
                             <li>
-                                <a class="dropdown-item" href="{{ route('profile.edit') }}">
-                                    <i class="fas fa-cog me-2"></i> Settings
-                                </a>
+                                <hr class="dropdown-divider">
                             </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ route('password.change') }}">
-                                    <i class="fas fa-key me-2"></i> Change Password
-                                </a>
-                            </li>
-                            <li><hr class="dropdown-divider"></li>
                             <li>
                                 <form action="{{ route('logout') }}" method="POST" class="d-inline">
                                     @csrf
@@ -389,7 +387,7 @@
                 </ul>
                 @else
                 <ul class="navbar-nav ms-auto">
-                    
+
                     <li class="nav-item">
                         <a class="nav-link" href="{{ route('login') }}">
                             <i class="fas fa-sign-in-alt me-1"></i> Login
@@ -414,29 +412,29 @@
         <div class="container">
             <!-- Breadcrumb -->
             @if(View::hasSection('breadcrumb'))
-                <nav aria-label="breadcrumb" class="mb-4">
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="{{ route('home') }}"><i class="fas fa-home"></i></a></li>
-                        @yield('breadcrumb')
-                    </ol>
-                </nav>
+            <nav aria-label="breadcrumb" class="mb-4">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{{ route('home') }}"><i class="fas fa-home"></i></a></li>
+                    @yield('breadcrumb')
+                </ol>
+            </nav>
             @endif
 
             <!-- Page Title -->
             @if(View::hasSection('page-title'))
-                <div class="row mb-4">
-                    <div class="col">
-                        <h2 class="mb-3">@yield('page-title')</h2>
-                        @if(View::hasSection('page-description'))
-                        <p class="text-muted">@yield('page-description')</p>
-                        @endif
-                    </div>
-                    @if(View::hasSection('page-actions'))
-                    <div class="col-auto">
-                        @yield('page-actions')
-                    </div>
+            <div class="row mb-4">
+                <div class="col">
+                    <h2 class="mb-3">@yield('page-title')</h2>
+                    @if(View::hasSection('page-description'))
+                    <p class="text-muted">@yield('page-description')</p>
                     @endif
                 </div>
+                @if(View::hasSection('page-actions'))
+                <div class="col-auto">
+                    @yield('page-actions')
+                </div>
+                @endif
+            </div>
             @endif
 
             <!-- Flash Messages -->
@@ -503,7 +501,7 @@
                     <h5>Quick Links</h5>
                     <ul class="list-unstyled">
                         <li><a href="{{ route('home') }}" class="text-light">Home</a></li>
-                       <li><a href="{{ route('login') }}" class="text-light">Login</a></li>
+                        <li><a href="{{ route('login') }}" class="text-light">Login</a></li>
                     </ul>
                 </div>
                 <div class="col-md-4">
@@ -529,19 +527,19 @@
             $('.select2').select2({
                 theme: 'bootstrap-5'
             });
-            
+
             // Auto-dismiss alerts after 5 seconds
             setTimeout(function() {
                 $('.alert:not(.alert-permanent)').alert('close');
             }, 5000);
-            
+
             // Initialize tooltips
             var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
-            var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            var tooltipList = tooltipTriggerList.map(function(tooltipTriggerEl) {
                 return new bootstrap.Tooltip(tooltipTriggerEl)
             });
         });
-        
+
         // Mark notification as read
         function markNotificationAsRead(notificationId) {
             fetch(`/notifications/${notificationId}/read`, {
@@ -552,7 +550,7 @@
                 }
             });
         }
-        
+
         // Confirm before delete
         function confirmDelete(event) {
             if (!confirm('Are you sure you want to delete this item? This action cannot be undone.')) {
@@ -560,7 +558,7 @@
                 return false;
             }
         }
-        
+
         // Format date time for display
         function formatDateTime(dateTimeString) {
             const date = new Date(dateTimeString);
@@ -573,7 +571,7 @@
             });
         }
     </script>
-    
+
     @stack('scripts')
 </body>
 

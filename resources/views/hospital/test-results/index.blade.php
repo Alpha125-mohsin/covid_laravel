@@ -194,11 +194,7 @@
                             <h4 class="header-title">Completed Test Results</h4>
                             <p class="text-muted">View and manage all COVID-19 test results</p>
                         </div>
-                        <div class="col-md-6 text-end">
-                            <a href="{{ route('hospital.test-results.generate-report') }}" class="btn btn-outline-primary">
-                                <i class="fas fa-file-pdf"></i> Generate Report
-                            </a>
-                        </div>
+                        
                     </div>
 
                     <form method="GET" action="{{ route('hospital.test-results') }}" class="mb-3">
