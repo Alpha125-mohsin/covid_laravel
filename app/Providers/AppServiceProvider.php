@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Providers;
+use App\Models\Hospital;
+use App\Observers\HospitalObserver;
 
 use Illuminate\Support\ServiceProvider;
 
@@ -23,6 +25,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
+            Hospital::observe(HospitalObserver::class);
     }
 }
