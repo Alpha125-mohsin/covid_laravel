@@ -145,22 +145,18 @@
     <div class="col-12">
         <div class="card p-3">
             <div class="row g-3">
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <a href="{{ route('hospital.appointments.pending') }}" class="btn btn-warning btn-lg w-100 py-3 rounded shadow-sm">
                         <i class="fas fa-clock fa-2x mb-2"></i><br>Pending Requests
                     </a>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                     <a href="{{ route('hospital.patients') }}" class="btn btn-info btn-lg w-100 py-3 rounded shadow-sm">
                         <i class="fas fa-users fa-2x mb-2"></i><br>View Patients
                     </a>
                 </div>
-                <div class="col-md-3">
-                    <a href="{{ route('hospital.vaccines') }}" class="btn btn-success btn-lg w-100 py-3 rounded shadow-sm">
-                        <i class="fas fa-syringe fa-2x mb-2"></i><br>Vaccine Stock
-                    </a>
-                </div>
-                <div class="col-md-3">
+               
+                <div class="col-md-4">
                     <a href="{{ route('hospital.profile') }}" class="btn btn-primary btn-lg w-100 py-3 rounded shadow-sm">
                         <i class="fas fa-hospital fa-2x mb-2"></i><br>Hospital Profile
                     </a>

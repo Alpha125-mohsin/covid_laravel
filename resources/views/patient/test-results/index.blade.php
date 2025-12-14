@@ -99,7 +99,7 @@
                                     <th>Result</th>
                                     <th>Tested By</th>
                                     <th>Notes</th>
-                                    <th>Actions</th>
+                                    
                                 </tr>
                             </thead>
                             <tbody>
@@ -121,18 +121,7 @@
                                         </td>
                                         <td>{{ $result->tested_by }}</td>
                                         <td>{{ Str::limit($result->notes, 30) ?? 'N/A' }}</td>
-                                        <td>
-                                            <div class="btn-group" role="group">
-                                                <a href="{{ route('patient.test-results.show', $result->id) }}" 
-                                                   class="btn btn-info btn-sm" title="View Details">
-                                                    <i class="fas fa-eye"></i>
-                                                </a>
-                                                <button type="button" class="btn btn-success btn-sm download-result" 
-                                                        data-id="{{ $result->id }}" title="Download Report">
-                                                    <i class="fas fa-download"></i>
-                                                </button>
-                                            </div>
-                                        </td>
+                                      
                                     </tr>
                                 @empty
                                     <tr>

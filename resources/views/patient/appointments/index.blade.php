@@ -138,10 +138,7 @@
                                                 </a>
                                                 
                                                 @if(in_array($appointment->status, ['pending', 'approved']))
-                                                    <button type="button" class="btn btn-danger btn-sm cancel-appointment" 
-                                                            data-id="{{ $appointment->id }}" title="Cancel Appointment">
-                                                        <i class="fas fa-times"></i>
-                                                    </button>
+                                                    
                                                 @endif
                                                 
                                                 @if($appointment->type == 'test' && $appointment->testResult)
