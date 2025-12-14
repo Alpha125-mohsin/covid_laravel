@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Hospital;
 use App\Models\Appointment;
+use App\Models\Vaccination;
+use App\Models\VaccinationRecord;
 use App\Models\Vaccine;
 use App\Models\TestResult;
-use App\Models\VaccinationRecord;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -235,6 +237,63 @@ public function testResultsReport(Request $request)
     return back()->with('error', 'Invalid export format selected');
 }
 
+}
+
+ // at the top of AdminController
+
+public function vaccinationReport(Request $request)
+{
+    $request->validate([
+        'period' => 'required',
+        'export_format' => 'required',
+    ]);
+
+    $period = $request->period;
+    $export_format = $request->export_format;
+
+    // Use the correct model
+    $query = VaccinationRecord::query();
+
+    // Filter by period
+    switch ($period) {
+        case 'today':
+            $query->whereDate('created_at', today());
+            break;
+        case 'week':
+            $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
+            break;
+        case 'month':
+            $query->whereMonth('created_at', now()->month);
+            break;
+        case 'year':
+            $query->whereYear('created_at', now()->year);
+            break;
+        case 'all':
+            break;
+        default:
+            return back()->with('error', 'Invalid period selected');
+    }
+
+    $records = $query->get();
+
+    if ($export_format === 'view') {
+        return view('admin.reports.vaccinations', compact('records', 'period'));
+    } elseif ($export_format === 'csv') {
+        $filename = 'vaccination_report_' . now()->format('Y-m-d_H-i-s') . '.csv';
+
+        // If using plain CSV without Maatwebsite Excel
+        $csv = fopen('php://memory', 'w');
+        fputcsv($csv, array_keys($records->first()->toArray()));
+        foreach ($records as $record) {
+            fputcsv($csv, $record->toArray());
+        }
+        rewind($csv);
+        return response()->streamDownload(function () use ($csv) {
+            fpassthru($csv);
+        }, $filename);
+    }
+
+    return back()->with('error', 'Invalid export format selected');
 }
 
 
