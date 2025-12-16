@@ -9,13 +9,7 @@
                     <!-- Change the header buttons -->
                     <div class="d-flex justify-content-between align-items-center">
                         <h4 class="mb-0"><i class="fas fa-users"></i> Patients Management</h4>
-                        <div>
-                            <!-- Change this button -->
-                            <a href="{{ route('admin.patients.export') }}?{{ http_build_query(request()->query()) }}"
-                                class="btn btn-success">
-                                <i class="fas fa-download"></i> Export CSV
-                            </a>
-                        </div>
+                       
                     </div>
 
                     <!-- Update the filter form JavaScript -->

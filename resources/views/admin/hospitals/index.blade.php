@@ -8,14 +8,7 @@
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center">
                         <h4 class="mb-0"><i class="fas fa-hospital"></i> Hospitals Management</h4>
-                        <div>
-                            <a href="{{ route('admin.hospitals.export') }}" class="btn btn-success">
-                                <i class="fas fa-download"></i> Export All
-                            </a>
-                            <a href="#" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addHospitalModal">
-                                <i class="fas fa-plus"></i> Add Hospital
-                            </a>
-                        </div>
+                      
                     </div>
                 </div>
                 
@@ -113,9 +106,7 @@
                                             <a href="{{ route('admin.hospitals') }}" class="btn btn-secondary me-2">
                                                 <i class="fas fa-times"></i> Clear Filters
                                             </a>
-                                            <button type="button" class="btn btn-success" onclick="exportFilteredData()">
-                                                <i class="fas fa-download"></i> Export Filtered
-                                            </button>
+                                           
                                         </div>
                                     </div>
                                 </div>

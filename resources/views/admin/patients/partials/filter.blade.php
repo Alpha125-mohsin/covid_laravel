@@ -9,11 +9,11 @@
                 <div class="col-md-3">
                     <div class="form-group mb-3">
                         <label for="search" class="form-label">Search</label>
-                        <input type="text" name="search" id="search" class="form-control" 
-                               value="{{ request('search') }}" placeholder="Name, Email, Phone...">
+                        <input type="text" name="search" id="search" class="form-control"
+                            value="{{ request('search') }}" placeholder="Name, Email, Phone...">
                     </div>
                 </div>
-                
+
                 <!-- City -->
                 <div class="col-md-2">
                     <div class="form-group mb-3">
@@ -21,14 +21,14 @@
                         <select name="city" id="city" class="form-control">
                             <option value="">All Cities</option>
                             @foreach($cities as $city)
-                                <option value="{{ $city }}" {{ request('city') == $city ? 'selected' : '' }}>
-                                    {{ $city }}
-                                </option>
+                            <option value="{{ $city }}" {{ request('city') == $city ? 'selected' : '' }}>
+                                {{ $city }}
+                            </option>
                             @endforeach
                         </select>
                     </div>
                 </div>
-                
+
                 <!-- State -->
                 <div class="col-md-2">
                     <div class="form-group mb-3">
@@ -36,14 +36,14 @@
                         <select name="state" id="state" class="form-control">
                             <option value="">All States</option>
                             @foreach($states as $state)
-                                <option value="{{ $state }}" {{ request('state') == $state ? 'selected' : '' }}>
-                                    {{ $state }}
-                                </option>
+                            <option value="{{ $state }}" {{ request('state') == $state ? 'selected' : '' }}>
+                                {{ $state }}
+                            </option>
                             @endforeach
                         </select>
                     </div>
                 </div>
-                
+
                 <!-- Gender -->
                 <div class="col-md-2">
                     <div class="form-group mb-3">
@@ -56,7 +56,7 @@
                         </select>
                     </div>
                 </div>
-                
+
                 <!-- Status -->
                 <div class="col-md-2">
                     <div class="form-group mb-3">
@@ -70,26 +70,26 @@
                     </div>
                 </div>
             </div>
-            
+
             <div class="row">
                 <!-- Date From -->
                 <div class="col-md-3">
                     <div class="form-group mb-3">
                         <label for="from_date" class="form-label">From Date</label>
-                        <input type="date" name="from_date" id="from_date" class="form-control" 
-                               value="{{ request('from_date') }}">
+                        <input type="date" name="from_date" id="from_date" class="form-control"
+                            value="{{ request('from_date') }}">
                     </div>
                 </div>
-                
+
                 <!-- Date To -->
                 <div class="col-md-3">
                     <div class="form-group mb-3">
                         <label for="to_date" class="form-label">To Date</label>
-                        <input type="date" name="to_date" id="to_date" class="form-control" 
-                               value="{{ request('to_date') }}">
+                        <input type="date" name="to_date" id="to_date" class="form-control"
+                            value="{{ request('to_date') }}">
                     </div>
                 </div>
-                
+
                 <!-- Action Buttons -->
                 <div class="col-md-6 d-flex align-items-end">
                     <div class="form-group mb-3 w-100">
@@ -99,9 +99,7 @@
                         <a href="{{ route('admin.patients') }}" class="btn btn-secondary me-2">
                             <i class="fas fa-times"></i> Clear Filters
                         </a>
-                        <button type="button" class="btn btn-success" onclick="exportFilteredData()">
-                            <i class="fas fa-download"></i> Export Filtered
-                        </button>
+
                     </div>
                 </div>
             </div>
@@ -110,13 +108,13 @@
 </div>
 
 <script>
-function exportFilteredData() {
-    // Get current filter parameters
-    const form = document.getElementById('filterForm');
-    const formData = new FormData(form);
-    const params = new URLSearchParams(formData);
-    
-    // Redirect to export URL with current filters
-    window.location.href = '{{ route("admin.patients.export") }}?' + params.toString();
-}
+    function exportFilteredData() {
+        // Get current filter parameters
+        const form = document.getElementById('filterForm');
+        const formData = new FormData(form);
+        const params = new URLSearchParams(formData);
+
+        // Redirect to export URL with current filters
+        window.location.href = '{{ route("admin.patients.export") }}?' + params.toString();
+    }
 </script>
